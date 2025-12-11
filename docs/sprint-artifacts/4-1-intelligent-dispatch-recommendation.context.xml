@@ -1,0 +1,192 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>4</epicId>
+    <storyId>1</storyId>
+    <title>智能派发推荐引擎</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-04</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/4-1-intelligent-dispatch-recommendation.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>在派发投诉时系统根据事发地点自动推荐责任单位</iWant>
+    <soThat>减少人工判断,提高派发准确性</soThat>
+    <tasks>
+### Task 1: 后端 API 实现 - 推荐引擎端点
+- 1.1 在 complaint.controller.ts 添加 GET :id/recommend-org 端点
+- 1.2 创建 dispatch-recommendation.service.ts 推荐引擎服务
+- 1.3 实现关键词匹配算法
+- 1.4 添加推荐结果审计日志
+- 1.5 性能优化(缓存推荐规则)
+
+### Task 2: 推荐规则配置初始化
+- 2.1 在 seed.ts 添加推荐规则初始化
+- 2.2 运行 seed 脚本
+- 2.3 验证规则可查询
+
+### Task 3: 前端服务扩展 - 推荐 API 调用
+- 3.1 在 complaint.ts 添加 getRecommendedOrg 方法
+- 3.2 添加错误处理
+
+### Task 4: 派发对话框组件实现
+- 4.1 创建 DispatchModal.tsx 组件
+- 4.2 在 ComplaintListPage.tsx 添加派发按钮
+- 4.3 实现推荐逻辑加载
+- 4.4 实现 UnitSelector 组件推荐标识
+- 4.5 实现手动选择逻辑
+
+### Task 5: 单元测试与集成测试
+- 5.1 DispatchRecommendationService 单元测试
+- 5.2 DispatchModal React 测试
+- 5.3 E2E 测试用例
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+AC1: 打开派发对话框时触发推荐逻辑 - 投诉登记时填写了事发地点,市局用户勾选投诉并点击派发,弹出对话框并调用推荐API
+
+AC2: 地点关键词匹配推荐规则 - 地点包含特定关键词(海城/台安/铁东/铁西/立山/千山/岫岩/高新)推荐对应单位,匹配规则配置化
+
+AC3: 推荐单位在下拉列表中标记并置顶 - 推荐单位显示"⭐ 推荐"标签,自动置顶并默认选中
+
+AC4: 用户可手动选择其他单位 - 允许用户修改推荐,不限制选择权限
+
+AC5: 无法识别地点时不显示推荐 - 地点为空或无匹配关键词时返回null,不预选单位
+
+AC6: 推荐API性能要求 - 响应时间<200ms,预留ML模型扩展点
+
+AC7: 推荐结果审计日志 - 记录推荐行为到audit_logs表
+
+AC8: 推荐配置管理 - 管理员可查看/编辑地点关键词映射,配置修改立即生效
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求文档" section="4. 投诉受理与派发 (FR30-FR35)">
+        FR31: 系统根据投诉地点智能推荐责任单位
+        FR32: 市局用户可以手动选择派发的责任单位
+      </doc>
+      <doc path="docs/epics/epic-4-派发与督办管理.md" title="Epic 4: 派发与督办管理" section="Story 4.1: 智能派发推荐引擎">
+        实现 DispatchRecommendationService,使用简单关键词匹配算法,API: GET /api/complaints/:id/recommend-org
+      </doc>
+      <doc path="docs/ux-design-specification.md" title="UX设计规范" section="6.1.2 关键业务组件 - UnitSelector">
+        UnitSelector组件:带搜索的下拉选择器,按行政层级分组,支持根据事发地自动预选推荐单位并突出显示
+      </doc>
+      <doc path="docs/architecture/epic-to-architecture-mapping.md" title="架构映射" section="投诉派发">
+        主要模块: complaint, workflow | 数据库表: complaints, workflow_logs | 关键组件: DispatchModal, UnitSelector
+      </doc>
+    </docs>
+
+    <code>
+      <artifact path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" lines="22-25" reason="现有投诉控制器,需要添加 GET :id/recommend-org 端点">
+        当前有 create, findAll 等端点,使用 JwtAuthGuard 和 RolesGuard 保护,需要在此添加推荐端点
+      </artifact>
+      <artifact path="apps/api/src/modules/complaint/complaint.service.ts" kind="service" symbol="ComplaintService" reason="投诉业务服务,推荐服务需要调用此服务获取投诉地点信息">
+        包含投诉的CRUD操作,推荐引擎需要读取complaint表的location字段
+      </artifact>
+      <artifact path="apps/api/src/modules/workflow/workflow.module.ts" kind="module" reason="工作流模块,新的 DispatchRecommendationService 应该在此模块注册">
+        管理工作流相关服务,派发推荐属于工作流的一部分
+      </artifact>
+      <artifact path="apps/web/src/services/complaint.ts" kind="service" symbol="fetchComplaintDetail" lines="27-30" reason="前端投诉服务,需要添加 getRecommendedOrg 方法调用推荐API">
+        已有 createComplaint, fetchComplaints, acceptComplaint, transferComplaint 等方法
+      </artifact>
+      <artifact path="apps/api/prisma/schema.prisma" kind="schema" symbol="Complaint" lines="61-98" reason="投诉数据模型,推荐引擎读取location字段,系统配置需要使用SystemConfig表(需创建)">
+        Complaint模型包含location字段(String?),用于地点匹配
+      </artifact>
+    </code>
+
+    <dependencies>
+      <backend>
+        <dep name="@nestjs/common" version="^11.0.1">Controller, Injectable装饰器</dep>
+        <dep name="@nestjs/core" version="^11.0.1">NestJS核心</dep>
+        <dep name="@prisma/client" version="^7.0.1">数据库ORM</dep>
+        <dep name="class-validator" version="^0.14.3">DTO验证</dep>
+        <dep name="class-transformer" version="^0.5.1">DTO转换</dep>
+        <dep name="uuid" version="^13.0.0">ID生成</dep>
+      </backend>
+      <frontend>
+        <dep name="react" version="^19.2.0">UI框架</dep>
+        <dep name="antd" version="^6.0.0">UI组件库</dep>
+        <dep name="@ant-design/icons" version="^6.1.0">图标库</dep>
+        <dep name="axios" version="^1.13.2">HTTP客户端</dep>
+        <dep name="zustand" version="^5.0.8">状态管理</dep>
+      </frontend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>推荐功能仅市局用户(CITY_ADMIN, CITY_OPERATOR)可用,使用NestJS RolesGuard在Controller层拦截</constraint>
+    <constraint>推荐规则配置化存储在 system_configs 表(key="dispatch_recommendation_rules"),JSON格式</constraint>
+    <constraint>推荐规则使用内存缓存(Node.js Map),配置更新时清空缓存</constraint>
+    <constraint>推荐API响应时间<200ms,使用简单关键词匹配算法</constraint>
+    <constraint>记录每次推荐行为到 audit_logs 表,action="RECOMMEND_DISPATCH_ORG"</constraint>
+    <constraint>UnitSelector组件遵循 UX 规范:宽度560px,支持搜索和分组,推荐单位显示"⭐ 推荐"标签</constraint>
+    <constraint>推荐单位自动置顶并默认选中,用户可手动修改选择</constraint>
+    <constraint>地点为空或无匹配关键词时返回null,不预选单位</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="GET /api/complaints/:id/recommend-org" kind="REST" signature="GET /api/complaints/:id/recommend-org → {recommendedOrgId: string | null, matchedKeyword: string | null, confidence: number}" path="apps/api/src/modules/complaint/complaint.controller.ts">
+      推荐API端点,根据投诉ID返回推荐单位,需要CITY_ADMIN或CITY_OPERATOR角色
+    </interface>
+    <interface name="RecommendationResult" kind="TypeScript Interface" signature="interface RecommendationResult { recommendedOrgId: string | null; matchedKeyword: string | null; confidence: number; }" path="packages/shared/src/types/recommendation.ts">
+      推荐结果接口,前后端共享类型定义
+    </interface>
+    <interface name="DispatchRecommendationService.recommendOrganization" kind="Service Method" signature="async recommendOrganization(complaintId: string): Promise<RecommendationResult>" path="apps/api/src/modules/workflow/dispatch-recommendation.service.ts">
+      推荐引擎核心方法,执行关键词匹配算法
+    </interface>
+    <interface name="getRecommendedOrg" kind="Frontend Service" signature="async function getRecommendedOrg(complaintId: string): Promise<RecommendationResult>" path="apps/web/src/services/complaint.ts">
+      前端调用推荐API的服务方法
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用 Jest + @nestjs/testing 进行单元测试和集成测试。
+      前端使用 Vitest + @testing-library/react 进行组件测试。
+      测试文件命名: *.spec.ts (后端) 或 *.test.tsx (前端)。
+      E2E测试使用 Jest + Supertest (后端API测试)。
+      测试覆盖率目标: >80% 关键业务逻辑。
+    </standards>
+
+    <locations>
+      <location>apps/api/src/**/*.spec.ts - 后端单元测试</location>
+      <location>apps/api/test/**/*.e2e-spec.ts - 后端E2E测试</location>
+      <location>apps/web/src/**/*.test.tsx - 前端组件测试</location>
+    </locations>
+
+    <ideas>
+      <idea ac="AC2" desc="关键词匹配推荐规则">
+        测试地点包含"铁东"推荐"铁东分局"
+        测试地点包含"海城"推荐"海城市局"
+        测试地点包含多个关键词返回第一个匹配
+        测试地点为空返回null
+        测试地点不包含任何关键词返回null
+      </idea>
+      <idea ac="AC3" desc="推荐单位标记和置顶">
+        测试DispatchModal打开时自动加载推荐
+        测试推荐单位显示"⭐ 推荐"标签
+        测试推荐单位在下拉列表置顶
+        测试推荐单位默认被选中
+      </idea>
+      <idea ac="AC4" desc="用户可手动选择">
+        测试用户修改选择后允许选择其他单位
+        测试选择不受推荐限制
+      </idea>
+      <idea ac="AC5" desc="无法识别地点">
+        测试无推荐时不预选单位
+        测试不显示推荐标签
+      </idea>
+      <idea ac="AC6" desc="性能要求">
+        测试推荐API响应时间<200ms
+        测试缓存机制生效
+      </idea>
+      <idea ac="AC7" desc="审计日志">
+        测试推荐成功后记录到audit_logs表
+        测试日志包含recommendedOrgId, matchedKeyword, location
+      </idea>
+    </ideas>
+  </tests>
+</story-context>

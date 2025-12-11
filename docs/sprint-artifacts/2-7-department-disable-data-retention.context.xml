@@ -1,0 +1,338 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>7</storyId>
+    <title>部门停用与数据保留</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-03</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/2-7-department-disable-data-retention.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统管理员</asA>
+    <iWant>停用部门但保留历史数据</iWant>
+    <soThat>应对组织架构调整</soThat>
+    <tasks>
+      <task id="1" title="扩展 OrganizationService 实现停用/启用逻辑" acs="1,4,5,8">
+        <subtask id="1.1">实现 disable() 方法 - 验证市局根节点、更新状态、级联禁用用户</subtask>
+        <subtask id="1.2">实现 enable() 方法 - 仅恢复部门状态,不自动启用用户</subtask>
+        <subtask id="1.3">扩展 findAll() 方法支持 activeOnly 参数用于派发列表</subtask>
+      </task>
+      <task id="2" title="扩展 UserService 实现批量禁用用户" acs="4">
+        <subtask id="2.1">实现 disableByOrganization() 方法 - 批量禁用用户并清除会话</subtask>
+      </task>
+      <task id="3" title="实现 OrganizationController 停用/启用端点" acs="1,5,6">
+        <subtask id="3.1">添加 PATCH /api/organizations/:id/disable 端点 (仅 SYSTEM_ADMIN)</subtask>
+        <subtask id="3.2">添加 PATCH /api/organizations/:id/enable 端点 (仅 SYSTEM_ADMIN)</subtask>
+      </task>
+      <task id="4" title="前端组织管理页面添加停用/启用按钮" acs="1,5,6">
+        <subtask id="4.1">扩展组织管理页面 - 添加停用/启用按钮,根据状态动态显示</subtask>
+        <subtask id="4.2">实现停用确认对话框 - 提示级联影响</subtask>
+        <subtask id="4.3">实现启用确认对话框 - 提示用户需手动启用</subtask>
+      </task>
+      <task id="5" title="扩展审计日志服务" acs="7">
+        <subtask id="5.1">添加组织停用/启用审计日志类型 (ORGANIZATION_DISABLED/ENABLED)</subtask>
+        <subtask id="5.2">在 OrganizationService.disable() 中记录审计日志和级联用户列表</subtask>
+      </task>
+      <task id="6" title="单元测试" acs="1-8">
+        <subtask id="6.1">OrganizationService 单元测试 - disable/enable/findAll(activeOnly)</subtask>
+        <subtask id="6.2">UserService 单元测试扩展 - disableByOrganization 批量禁用和会话清除</subtask>
+        <subtask id="6.3">OrganizationController 单元测试 - 权限控制 (仅 SYSTEM_ADMIN)</subtask>
+      </task>
+      <task id="7" title="集成测试" acs="2,3,4">
+        <subtask id="7.1">部门停用 E2E 测试 - 用户无法登录、不出现在派发列表、历史数据可查</subtask>
+        <subtask id="7.2">权限测试 - 非 SYSTEM_ADMIN 调用返回 403</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" requirement="FR17">
+      <title>系统管理员停用部门</title>
+      <given>系统管理员 (SYSTEM_ADMIN) 登录系统</given>
+      <when>在组织管理页面点击某部门的"停用"按钮</when>
+      <then>
+        <item>显示确认对话框,提示"停用后该部门用户将无法登录,历史数据保留"</item>
+        <item>确认后该部门状态改为 DISABLED</item>
+        <item>返回成功提示:"部门已停用"</item>
+      </then>
+    </criterion>
+    <criterion id="AC2" requirement="FR17">
+      <title>停用部门不出现在派发列表</title>
+      <given>部门 A 已被停用 (status = DISABLED)</given>
+      <when>市局用户在投诉派发页面选择"派发单位"</when>
+      <then>
+        <item>下拉列表中不显示部门 A</item>
+        <item>只显示 status = ACTIVE 的部门</item>
+      </then>
+    </criterion>
+    <criterion id="AC3" requirement="FR17">
+      <title>停用部门的历史数据可查看</title>
+      <given>部门 A 已被停用且有 10 条历史投诉数据</given>
+      <when>市局用户查询投诉列表并筛选 assignedOrgId = 部门 A</when>
+      <then>
+        <item>返回该 10 条历史投诉数据</item>
+        <item>投诉详情可正常查看</item>
+      </then>
+    </criterion>
+    <criterion id="AC4" requirement="FR17">
+      <title>停用部门的用户无法登录</title>
+      <given>部门 A 已被停用且有用户张三 (status = ACTIVE)</given>
+      <when>执行停用操作</when>
+      <then>
+        <item>张三的账号状态自动改为 DISABLED</item>
+        <item>张三尝试登录时返回错误:"账号已被禁用"</item>
+        <item>张三的活跃会话被清除 (复用 Story 1.7 强制下线逻辑)</item>
+      </then>
+    </criterion>
+    <criterion id="AC5" requirement="FR17">
+      <title>停用部门可重新启用</title>
+      <given>部门 A 状态为 DISABLED</given>
+      <when>系统管理员点击"启用"按钮</when>
+      <then>
+        <item>部门 A 状态改为 ACTIVE</item>
+        <item>部门 A 重新出现在派发单位选择列表中</item>
+        <item>部门 A 的用户状态不自动恢复,需手动逐个启用</item>
+      </then>
+    </criterion>
+    <criterion id="AC6" requirement="安全">
+      <title>权限控制 - 仅系统管理员可停用部门</title>
+      <given>分县局管理员 (DISTRICT_ADMIN) 登录</given>
+      <when>尝试访问 PATCH /api/organizations/:id/disable</when>
+      <then>
+        <item>返回 403 Forbidden</item>
+        <item>前端不显示停用/启用按钮</item>
+      </then>
+    </criterion>
+    <criterion id="AC7" requirement="审计">
+      <title>级联禁用用户日志记录</title>
+      <given>停用部门 A (有 5 个用户)</given>
+      <when>执行停用操作</when>
+      <then>
+        <item>审计日志记录: 操作类型 ORGANIZATION_DISABLED, 操作对象部门 A ID, 级联操作禁用用户 ID 列表</item>
+        <item>每个用户的禁用操作也单独记录审计日志</item>
+      </then>
+    </criterion>
+    <criterion id="AC8" requirement="安全">
+      <title>边界条件 - 市局根节点不可停用</title>
+      <given>系统管理员尝试停用市局根节点</given>
+      <when>点击停用按钮</when>
+      <then>
+        <item>返回错误:"市局根节点不可停用"</item>
+        <item>停用操作被阻止</item>
+      </then>
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求文档" section="FR17">
+        <snippet>分县局用户仅能查看和操作本单位相关的投诉数据。停用部门时同时禁用该部门的所有用户。</snippet>
+      </doc>
+      <doc path="docs/sprint-artifacts/tech-spec-epic-2.md" title="Epic 2 技术规格" section="数据模型、API接口、权限控制">
+        <snippet>Organization 模型包含 status 字段(ACTIVE/DISABLED)。停用组织时级联禁用用户，使用 DataScopeGuard 实现数据隔离。</snippet>
+      </doc>
+      <doc path="docs/epics/epic-2-组织架构管理.md" title="Epic 2: 组织架构管理" section="Story 2.7">
+        <snippet>停用部门状态改为DISABLED，不再出现在派发单位列表，历史数据仍可查看，用户无法登录。启用后恢复ACTIVE状态。</snippet>
+      </doc>
+      <doc path="docs/architecture/data-architecture.md" title="数据架构" section="核心数据模型">
+        <snippet>Organization 表结构: status 枚举字段支持软删除，外键关联 User 表。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact path="apps/api/src/modules/organization/organization.service.ts" kind="service" symbol="OrganizationService" lines="1-230" reason="已有 findAll/create/update 方法，需扩展 disable/enable 方法和 activeOnly 参数支持">
+        <note>update() 方法已有 status 更新逻辑(line 123-128)，检查子部门存在性</note>
+      </artifact>
+      <artifact path="apps/api/src/modules/organization/organization.controller.ts" kind="controller" symbol="OrganizationController" reason="需添加 disable/enable 端点，使用 @Roles(SYSTEM_ADMIN) 装饰器">
+      </artifact>
+      <artifact path="apps/api/src/modules/user/user.service.ts" kind="service" symbol="UserService" lines="1-100" reason="需新增 disableByOrganization 方法，批量禁用组织用户并清除会话">
+        <note>已有 forceLogout 方法(line 357-399)，可复用会话清除逻辑</note>
+      </artifact>
+      <artifact path="apps/api/src/modules/audit/audit.service.ts" kind="service" symbol="AuditService" reason="需记录组织停用/启用审计日志，包含级联用户列表">
+      </artifact>
+      <artifact path="apps/api/prisma/schema.prisma" kind="schema" symbol="Organization" lines="39-59" reason="已有 status 字段(OrgStatus 枚举)，支持 ACTIVE/DISABLED 状态">
+      </artifact>
+      <artifact path="apps/web/src/pages/system/organizations/OrganizationManagementPage.tsx" kind="component" symbol="OrganizationManagementPage" reason="需添加停用/启用按钮和确认对话框">
+      </artifact>
+      <artifact path="apps/web/src/services/organization.ts" kind="api-service" symbol="organizationService" reason="需新增 disable/enable API 调用方法">
+      </artifact>
+    </code>
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1" usage="提供装饰器 @Roles, @UseGuards, 异常类" />
+        <package name="@prisma/client" version="^7.0.1" usage="Organization/User 模型查询和更新" />
+        <package name="bcrypt" version="^6.0.0" usage="密码哈希(UserService 已有)" />
+        <package name="class-validator" version="^0.14.3" usage="DTO 验证" />
+      </backend>
+      <frontend>
+        <package name="antd" version="^6.0.0" usage="Modal.confirm 确认对话框，Button 组件" />
+        <package name="axios" version="^1.13.2" usage="调用 disable/enable API" />
+      </frontend>
+      <shared>
+        <package name="@minyisuqiu/shared" workspace="true" usage="UserRole, OrgStatus 枚举定义" />
+      </shared>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="business-rule">停用部门使用软删除(status=DISABLED)，不物理删除记录，保留历史数据</constraint>
+    <constraint type="business-rule">市局根节点(parentId=null)不可停用，确保系统完整性</constraint>
+    <constraint type="business-rule">启用部门不自动启用用户，避免误操作恢复已离职人员账号</constraint>
+    <constraint type="cascade">停用部门自动禁用该部门所有 ACTIVE 用户，并清除其活跃会话</constraint>
+    <constraint type="permission">停用/启用部门仅限 SYSTEM_ADMIN 角色，使用 @Roles 装饰器强制检查</constraint>
+    <constraint type="data-isolation">停用部门的历史投诉数据通过不过滤 Organization.status 实现可查询</constraint>
+    <constraint type="data-isolation">派发列表查询必须过滤 status=ACTIVE，调用 OrganizationService.findAll(activeOnly=true)</constraint>
+    <constraint type="audit">停用/启用操作必须记录审计日志，包含操作人、部门ID、级联用户ID列表</constraint>
+    <constraint type="architecture">数据隔离在 Service 层实现，避免在 Controller 层重复逻辑</constraint>
+    <constraint type="testing">单元测试覆盖率 ≥ 80%，必须包含边界条件测试(市局根节点、组织下有用户)</constraint>
+  </constraints>
+  <interfaces>
+    <interface name="PATCH /api/organizations/:id/disable" kind="REST-endpoint">
+      <signature>PATCH /api/organizations/:id/disable</signature>
+      <authentication>JWT (SYSTEM_ADMIN only)</authentication>
+      <request-body>无</request-body>
+      <response>{ success: true, message: "部门已停用" }</response>
+      <errors>
+        <error code="400">市局根节点不可停用 / 该组织不存在</error>
+        <error code="403">权限不足(非 SYSTEM_ADMIN)</error>
+      </errors>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+    </interface>
+    <interface name="PATCH /api/organizations/:id/enable" kind="REST-endpoint">
+      <signature>PATCH /api/organizations/:id/enable</signature>
+      <authentication>JWT (SYSTEM_ADMIN only)</authentication>
+      <request-body>无</request-body>
+      <response>{ success: true, message: "部门已启用" }</response>
+      <errors>
+        <error code="403">权限不足(非 SYSTEM_ADMIN)</error>
+        <error code="404">部门不存在</error>
+      </errors>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+    </interface>
+    <interface name="OrganizationService.disable()" kind="service-method">
+      <signature>async disable(id: string): Promise&lt;Organization&gt;</signature>
+      <description>停用组织并级联禁用用户</description>
+      <throws>BadRequestException: 市局根节点不可停用</throws>
+      <throws>NotFoundException: 组织不存在</throws>
+      <path>apps/api/src/modules/organization/organization.service.ts</path>
+    </interface>
+    <interface name="OrganizationService.enable()" kind="service-method">
+      <signature>async enable(id: string): Promise&lt;Organization&gt;</signature>
+      <description>启用组织(不自动启用用户)</description>
+      <throws>NotFoundException: 组织不存在</throws>
+      <path>apps/api/src/modules/organization/organization.service.ts</path>
+    </interface>
+    <interface name="UserService.disableByOrganization()" kind="service-method">
+      <signature>async disableByOrganization(organizationId: string): Promise&lt;string[]&gt;</signature>
+      <description>批量禁用组织下所有 ACTIVE 用户并清除会话</description>
+      <returns>禁用的用户 ID 列表</returns>
+      <path>apps/api/src/modules/user/user.service.ts</path>
+    </interface>
+    <interface name="AuditService.log()" kind="service-method">
+      <signature>async log(dto: CreateAuditLogDto): Promise&lt;AuditLog&gt;</signature>
+      <description>记录审计日志</description>
+      <fields>
+        <field>action: ORGANIZATION_DISABLED | ORGANIZATION_ENABLED</field>
+        <field>resourceType: Organization</field>
+        <field>resourceId: 组织ID</field>
+        <field>metadata: { affectedUserIds: string[] }</field>
+      </fields>
+      <path>apps/api/src/modules/audit/audit.service.ts</path>
+    </interface>
+  </interfaces>
+  <tests>
+    <standards>
+      使用 Jest 测试框架，单元测试覆盖率目标 ≥ 80%。
+      Service 层测试使用 mock PrismaService，验证业务逻辑正确性。
+      Controller 层测试使用 Supertest 进行 E2E 测试，验证权限控制和 API 响应格式。
+      前端组件测试使用 Vitest + React Testing Library，验证 UI 交互和 API 调用。
+    </standards>
+    <locations>
+      <backend>
+        <path>apps/api/src/modules/organization/organization.service.spec.ts</path>
+        <path>apps/api/src/modules/user/user.service.spec.ts</path>
+        <path>apps/api/src/modules/organization/organization.controller.spec.ts</path>
+        <path>apps/api/test/organization.e2e-spec.ts</path>
+      </backend>
+      <frontend>
+        <path>apps/web/src/pages/system/organizations/__tests__/OrganizationManagementPage.test.tsx</path>
+      </frontend>
+    </locations>
+    <ideas>
+      <test-case id="T1" ac="AC1,AC4,AC8">
+        <description>单元测试: OrganizationService.disable() 验证市局根节点不可停用</description>
+        <steps>
+          1. Mock 市局组织(parentId=null)
+          2. 调用 disable(市局ID)
+          3. 验证抛出 BadRequestException("市局根节点不可停用")
+        </steps>
+      </test-case>
+      <test-case id="T2" ac="AC1,AC4">
+        <description>单元测试: disable() 级联禁用用户并清除会话</description>
+        <steps>
+          1. Mock 部门 A 及其 3 个 ACTIVE 用户
+          2. 调用 disable(部门A ID)
+          3. 验证调用 userService.disableByOrganization(部门A ID)
+          4. 验证返回禁用的用户 ID 列表
+          5. 验证 tokenBlacklistService 被调用 3 次
+        </steps>
+      </test-case>
+      <test-case id="T3" ac="AC5">
+        <description>单元测试: enable() 仅恢复部门状态,不自动启用用户</description>
+        <steps>
+          1. Mock 停用部门 A(status=DISABLED) 及其 2 个 DISABLED 用户
+          2. 调用 enable(部门A ID)
+          3. 验证部门 status 更新为 ACTIVE
+          4. 验证用户 status 仍为 DISABLED(未调用 userService.enable)
+        </steps>
+      </test-case>
+      <test-case id="T4" ac="AC2">
+        <description>单元测试: findAll(activeOnly=true) 仅返回 ACTIVE 部门</description>
+        <steps>
+          1. Mock 5 个部门: 3 个 ACTIVE, 2 个 DISABLED
+          2. 调用 findAll({ activeOnly: true })
+          3. 验证返回 3 个 ACTIVE 部门
+        </steps>
+      </test-case>
+      <test-case id="T5" ac="AC6">
+        <description>E2E测试: 非 SYSTEM_ADMIN 调用 disable 端点返回 403</description>
+        <steps>
+          1. 使用 DISTRICT_ADMIN 用户登录获取 JWT
+          2. 调用 PATCH /api/organizations/:id/disable
+          3. 验证返回 403 Forbidden
+        </steps>
+      </test-case>
+      <test-case id="T6" ac="AC7">
+        <description>E2E测试: 停用部门记录审计日志</description>
+        <steps>
+          1. 系统管理员登录
+          2. 创建部门 A 及 2 个用户
+          3. 调用 PATCH /api/organizations/{部门A}/disable
+          4. 查询审计日志表
+          5. 验证存在 action=ORGANIZATION_DISABLED 记录
+          6. 验证 metadata.affectedUserIds 包含 2 个用户 ID
+        </steps>
+      </test-case>
+      <test-case id="T7" ac="AC3">
+        <description>E2E测试: 停用部门的历史数据仍可查询</description>
+        <steps>
+          1. 创建部门 A 及 5 条投诉数据(assignedOrgId=部门A)
+          2. 停用部门 A
+          3. 市局用户查询投诉列表(filter: assignedOrgId=部门A)
+          4. 验证返回 5 条历史投诉数据
+        </steps>
+      </test-case>
+      <test-case id="T8" ac="AC1,AC5">
+        <description>前端测试: 停用/启用按钮显示和确认对话框</description>
+        <steps>
+          1. Render OrganizationManagementPage with ACTIVE 部门
+          2. 验证显示"停用"按钮
+          3. 点击"停用"按钮
+          4. 验证 Modal.confirm 被调用,提示文案包含"用户将无法登录"
+          5. 确认后验证调用 organizationService.disable()
+        </steps>
+      </test-case>
+    </ideas>
+  </tests>
+</story-context>

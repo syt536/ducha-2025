@@ -1,0 +1,429 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Story Context: 7-5-report-processing-status
+  Generated: 2025-12-10
+  Purpose: Provide comprehensive context for implementing Story 7.5 - 报表4 办理状态统计表
+-->
+<story-context story-key="7-5-report-processing-status">
+
+  <metadata>
+    <title>报表4 - 办理状态统计表</title>
+    <epic>Epic 7: 统计分析与可视化</epic>
+    <status>ready-for-dev</status>
+    <prerequisites>Story 7.1 (统计数据计算服务)</prerequisites>
+    <generated-date>2025-12-10</generated-date>
+  </metadata>
+
+  <!-- ============================================== -->
+  <!-- SECTION 1: DOMAIN KNOWLEDGE                    -->
+  <!-- ============================================== -->
+  <domain-knowledge>
+    <business-context>
+      <description>
+        办理状态统计表是鞍山市公安局民意感知中心的核心报表之一，用于展示投诉件在各个办理阶段的数量分布。
+        市局用户通过此报表了解全局工作进度，分县局用户查看本单位的办理状态分布。
+      </description>
+      <key-metrics>
+        <metric name="未受理" description="status = 'REGISTERED' 的投诉数量"/>
+        <metric name="已受理" description="status IN ('ACCEPTED', 'DISPATCHED', 'PROCESSING', ...) 的投诉数量"/>
+        <metric name="未开始办理" description="status = 'DISPATCHED' 的投诉数量"/>
+        <metric name="已开始办理" description="status IN ('PROCESSING', 'FEEDBACK_SUBMITTED', ...) 的投诉数量"/>
+        <metric name="未办结" description="status NOT IN ('COMPLETED', 'TRANSFER_COMPLETED') 的投诉数量"/>
+        <metric name="已办结" description="status IN ('COMPLETED', 'TRANSFER_COMPLETED') 的投诉数量"/>
+        <metric name="未超期未办结" description="isOverdue = false AND status NOT IN ('COMPLETED', 'TRANSFER_COMPLETED')"/>
+        <metric name="超期未办结" description="isOverdue = true AND status NOT IN ('COMPLETED', 'TRANSFER_COMPLETED')"/>
+        <metric name="超期已办结" description="isOverdue = true AND status IN ('COMPLETED', 'TRANSFER_COMPLETED')"/>
+        <metric name="移交受理" description="status = 'TRANSFERRED' OR hasTransferRecord = true"/>
+        <metric name="移交已办结" description="有移交记录且 status IN ('TRANSFER_COMPLETED', 'COMPLETED')"/>
+      </key-metrics>
+    </business-context>
+
+    <complaint-status-enum>
+      <description>Prisma schema 中定义的投诉状态枚举</description>
+      <source>apps/api/prisma/schema.prisma:239-252</source>
+      <values>
+        <value name="REGISTERED" description="已登记（未受理）"/>
+        <value name="ACCEPTED" description="已受理"/>
+        <value name="DISPATCHED" description="已派发（未开始办理）"/>
+        <value name="PROCESSING" description="办理中"/>
+        <value name="FEEDBACK_SUBMITTED" description="已提交反馈"/>
+        <value name="REVIEW_APPROVED" description="审核通过"/>
+        <value name="RETURNED" description="已退回"/>
+        <value name="COMPLETED" description="已办结"/>
+        <value name="TRANSFERRED" description="已移交"/>
+        <value name="TRANSFER_PROCESSING" description="移交办理中"/>
+        <value name="TRANSFER_FEEDBACK" description="移交反馈"/>
+        <value name="TRANSFER_COMPLETED" description="移交已办结"/>
+        <value name="EXTENSION_PENDING" description="延期待审"/>
+      </values>
+    </complaint-status-enum>
+  </domain-knowledge>
+
+  <!-- ============================================== -->
+  <!-- SECTION 2: ARCHITECTURE CONTEXT                -->
+  <!-- ============================================== -->
+  <architecture-context>
+    <backend-structure>
+      <module name="StatisticsModule" path="apps/api/src/modules/statistics/">
+        <file name="statistics.service.ts" purpose="核心统计计算逻辑，需扩展 getStatusDistribution 方法"/>
+        <file name="statistics.controller.ts" purpose="API 端点，需添加 status-distribution 端点"/>
+        <file name="cache.service.ts" purpose="缓存服务，复用现有实现"/>
+        <folder name="dto/" purpose="数据传输对象，需新增 status-distribution DTOs"/>
+        <folder name="services/" purpose="子服务，包含 report.service.ts"/>
+      </module>
+    </backend-structure>
+
+    <frontend-structure>
+      <folder name="apps/web/src/pages/statistics/" purpose="统计分析页面">
+        <file name="ComprehensiveStatistics.tsx" purpose="Story 7.4 实现的综合统计页面，可参考"/>
+        <file name="StatusDistribution.tsx" purpose="本 Story 需新建的办理状态统计页面"/>
+      </folder>
+      <folder name="apps/web/src/components/business/" purpose="业务组件">
+        <file name="KpiCard.tsx" purpose="KPI 卡片组件，可复用"/>
+      </folder>
+      <folder name="apps/web/src/services/" purpose="API 服务">
+        <file name="statistics.ts" purpose="统计 API 调用，需扩展 fetchStatusDistribution"/>
+      </folder>
+    </frontend-structure>
+
+    <api-patterns>
+      <pattern name="REST API 响应格式">
+        <example><![CDATA[
+{
+  "success": true,
+  "data": { ... },
+  "code": "ERROR_CODE",
+  "message": "错误信息",
+  "timestamp": "2025-12-10T10:00:00.000Z"
+}
+        ]]></example>
+      </pattern>
+      <pattern name="多租户数据隔离">
+        <description>使用 @CurrentTenant() 装饰器获取当前用户单位，Service 层接收 tenantOrgId 参数</description>
+        <example><![CDATA[
+@Get('status-distribution')
+async getStatusDistribution(
+  @Query() query: StatusDistributionQueryDto,
+  @CurrentTenant() organizationId?: string,
+): Promise<ApiResponse<StatusDistributionResponseDto>> {
+  const result = await this.statisticsService.getStatusDistribution(query, organizationId);
+  return { success: true, data: result };
+}
+        ]]></example>
+      </pattern>
+    </api-patterns>
+  </architecture-context>
+
+  <!-- ============================================== -->
+  <!-- SECTION 3: EXISTING CODE REFERENCES            -->
+  <!-- ============================================== -->
+  <existing-code-references>
+
+    <reference name="StatisticsService" path="apps/api/src/modules/statistics/statistics.service.ts">
+      <description>核心统计服务，包含 calculateOverview、getComprehensiveStatistics、getCategoryMatrix 方法</description>
+      <key-patterns>
+        <pattern name="日期验证"><![CDATA[
+const startDate = new Date(query.startDate);
+const endDate = new Date(query.endDate);
+if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+  throw new BadRequestException({ code: 'INVALID_DATE_FORMAT', message: '日期格式必须为 ISO 8601' });
+}
+if (endDate < startDate) {
+  throw new BadRequestException({ code: 'INVALID_DATE_RANGE', message: '结束日期不能早于开始日期' });
+}
+        ]]></pattern>
+        <pattern name="缓存策略"><![CDATA[
+const cacheKey = `status-distribution-${query.startDate}-${query.endDate}-${finalOrgId || 'global'}`;
+const cached = this.cacheService.getCachedStatistics(cacheKey);
+if (cached) return cached;
+// ... 计算逻辑 ...
+this.cacheService.setCachedStatistics(cacheKey, response);
+        ]]></pattern>
+        <pattern name="Prisma 聚合查询"><![CDATA[
+const baseWhere = {
+  createdAt: { gte: startDate, lte: endDate },
+  ...(finalOrgId && { assignedOrgId: finalOrgId }),
+};
+const count = await this.prisma.complaint.count({ where: { ...baseWhere, status: 'REGISTERED' } });
+        ]]></pattern>
+      </key-patterns>
+    </reference>
+
+    <reference name="StatisticsController" path="apps/api/src/modules/statistics/statistics.controller.ts">
+      <description>统计 API 控制器，包含 overview、category-matrix、comprehensive 端点</description>
+      <key-patterns>
+        <pattern name="端点定义"><![CDATA[
+@Get('status-distribution')
+async getStatusDistribution(
+  @Query() query: StatusDistributionQueryDto,
+  @CurrentTenant() organizationId?: string,
+): Promise<ApiResponse<StatusDistributionResponseDto>> {
+  try {
+    const result = await this.statisticsService.getStatusDistribution(query, organizationId);
+    return { success: true, data: result };
+  } catch (error: any) {
+    return {
+      success: false,
+      code: error.response?.code || error.code || 'DATABASE_ERROR',
+      message: error.response?.message || error.message || '状态统计计算失败',
+      timestamp: new Date().toISOString(),
+    };
+  }
+}
+        ]]></pattern>
+      </key-patterns>
+    </reference>
+
+    <reference name="KpiCard" path="apps/web/src/components/business/KpiCard.tsx">
+      <description>KPI 卡片组件，用于展示统计指标</description>
+      <props>
+        <prop name="title" type="string" description="指标名称"/>
+        <prop name="value" type="number | string | null" description="主数值"/>
+        <prop name="unit" type="string" optional="true" description="单位"/>
+        <prop name="trend" type="'up' | 'down' | 'flat'" optional="true" description="趋势方向"/>
+        <prop name="trendValue" type="number | null" optional="true" description="趋势数值"/>
+        <prop name="loading" type="boolean" optional="true" description="加载状态"/>
+      </props>
+    </reference>
+
+    <reference name="ComprehensiveStatistics" path="apps/web/src/pages/statistics/ComprehensiveStatistics.tsx">
+      <description>综合统计页面，可参考其筛选器和布局实现</description>
+      <key-features>
+        <feature>DatePicker.RangePicker 时间范围筛选</feature>
+        <feature>Select 类别筛选</feature>
+        <feature>Row/Col 栅格布局</feature>
+        <feature>Spin + Skeleton 加载状态</feature>
+        <feature>Empty 空数据状态</feature>
+      </key-features>
+    </reference>
+
+    <reference name="DTO 示例" path="apps/api/src/modules/statistics/dto/">
+      <comprehensive-query-dto><![CDATA[
+// comprehensive-statistics-query.dto.ts
+import { IsDateString, IsOptional, IsUUID, IsEnum } from 'class-validator';
+import { ComplaintCategory } from '@prisma/client';
+
+export class ComprehensiveStatisticsQueryDto {
+  @IsDateString()
+  startDate: string;
+
+  @IsDateString()
+  endDate: string;
+
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string;
+
+  @IsOptional()
+  @IsEnum(ComplaintCategory)
+  category?: ComplaintCategory;
+}
+      ]]></comprehensive-query-dto>
+      <comprehensive-response-dto><![CDATA[
+// comprehensive-statistics-response.dto.ts
+export class ComprehensiveStatisticsResponseDto {
+  current: CurrentPeriodStatsDto;
+  comparison: ComparisonStatsDto;
+  period: PeriodInfoDto;
+}
+      ]]></comprehensive-response-dto>
+    </reference>
+  </existing-code-references>
+
+  <!-- ============================================== -->
+  <!-- SECTION 4: IMPLEMENTATION GUIDANCE             -->
+  <!-- ============================================== -->
+  <implementation-guidance>
+    <task-1 name="后端 DTO 定义和验证">
+      <files-to-create>
+        <file path="apps/api/src/modules/statistics/dto/status-distribution-query.dto.ts">
+          <template><![CDATA[
+import { IsDateString, IsOptional, IsUUID } from 'class-validator';
+
+export class StatusDistributionQueryDto {
+  @IsDateString()
+  startDate: string;
+
+  @IsDateString()
+  endDate: string;
+
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string;
+}
+          ]]></template>
+        </file>
+        <file path="apps/api/src/modules/statistics/dto/status-distribution-response.dto.ts">
+          <template><![CDATA[
+export class StatusDistributionDto {
+  notAccepted: number;           // 未受理
+  accepted: number;              // 已受理
+  notStarted: number;            // 未开始办理
+  started: number;               // 已开始办理
+  notCompleted: number;          // 未办结
+  completed: number;             // 已办结
+  notOverdueNotCompleted: number; // 未超期未办结
+  overdueNotCompleted: number;   // 超期未办结
+  overdueCompleted: number;      // 超期已办结
+  transferred: number;           // 移交受理
+  transferredCompleted: number;  // 移交已办结
+}
+
+export class StatusDistributionResponseDto {
+  distribution: StatusDistributionDto;
+  total: number;
+  period: {
+    startDate: string;
+    endDate: string;
+  };
+}
+          ]]></template>
+        </file>
+      </files-to-create>
+    </task-1>
+
+    <task-2 name="后端统计计算服务扩展">
+      <method-to-add name="getStatusDistribution">
+        <location>apps/api/src/modules/statistics/statistics.service.ts</location>
+        <logic><![CDATA[
+async getStatusDistribution(
+  query: StatusDistributionQueryDto,
+  tenantOrgId?: string,
+): Promise<StatusDistributionResponseDto> {
+  // 1. 日期验证（复用现有模式）
+  // 2. 构建 baseWhere 条件
+  // 3. 计算 11 项状态指标：
+  //    - notAccepted: status = 'REGISTERED'
+  //    - accepted: status NOT IN ('REGISTERED')
+  //    - notStarted: status = 'DISPATCHED'
+  //    - started: status IN ('PROCESSING', 'FEEDBACK_SUBMITTED', ...)
+  //    - notCompleted: status NOT IN ('COMPLETED', 'TRANSFER_COMPLETED')
+  //    - completed: status IN ('COMPLETED', 'TRANSFER_COMPLETED')
+  //    - notOverdueNotCompleted: isOverdue = false AND 未办结
+  //    - overdueNotCompleted: isOverdue = true AND 未办结
+  //    - overdueCompleted: isOverdue = true AND 已办结
+  //    - transferred: status = 'TRANSFERRED' OR 有移交记录
+  //    - transferredCompleted: 有移交记录且已办结
+  // 4. 缓存结果
+  // 5. 返回响应
+}
+        ]]></logic>
+        <status-calculation-details>
+          <completed-statuses>['COMPLETED', 'TRANSFER_COMPLETED']</completed-statuses>
+          <transfer-statuses>['TRANSFERRED', 'TRANSFER_PROCESSING', 'TRANSFER_FEEDBACK', 'TRANSFER_COMPLETED']</transfer-statuses>
+          <started-statuses>['PROCESSING', 'FEEDBACK_SUBMITTED', 'REVIEW_APPROVED', 'COMPLETED', 'TRANSFER_PROCESSING', 'TRANSFER_FEEDBACK', 'TRANSFER_COMPLETED']</started-statuses>
+        </status-calculation-details>
+      </method-to-add>
+    </task-2>
+
+    <task-6 name="前端 UI 组件实现">
+      <file-to-create path="apps/web/src/pages/statistics/StatusDistribution.tsx">
+        <structure><![CDATA[
+// 1. 导入依赖
+import React, { useState, useEffect } from 'react';
+import { Card, DatePicker, Select, Button, Row, Col, Spin, Empty, Segmented, Table } from 'antd';
+import { Column } from '@ant-design/charts';
+import dayjs from 'dayjs';
+
+// 2. 类型定义
+interface StatusDistributionData { ... }
+
+// 3. 组件实现
+const StatusDistribution: React.FC = () => {
+  // 状态管理
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs]>([...]);
+  const [organizationId, setOrganizationId] = useState<string | undefined>();
+  const [viewMode, setViewMode] = useState<'chart' | 'table'>('chart');
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<StatusDistributionData | null>(null);
+
+  // 筛选区域
+  // 视图切换 (Segmented)
+  // 柱状图视图 (Column from @ant-design/charts)
+  // 表格视图 (Table)
+  // 导出功能
+};
+        ]]></structure>
+        <chart-config><![CDATA[
+const chartConfig = {
+  data: chartData,
+  xField: 'statusType',
+  yField: 'count',
+  color: ({ statusType }) => {
+    // 超期相关：红色 #ff4d4f
+    if (statusType.includes('超期未办结')) return '#ff4d4f';
+    // 已办结相关：绿色 #52c41a
+    if (statusType.includes('已办结') || statusType.includes('已受理')) return '#52c41a';
+    // 其他：蓝色 #1890ff
+    return '#1890ff';
+  },
+  label: { position: 'top' },
+  tooltip: { showTitle: true },
+};
+        ]]></chart-config>
+      </file-to-create>
+    </task-6>
+  </implementation-guidance>
+
+  <!-- ============================================== -->
+  <!-- SECTION 5: TESTING GUIDANCE                    -->
+  <!-- ============================================== -->
+  <testing-guidance>
+    <backend-tests>
+      <test-file path="apps/api/src/modules/statistics/statistics.service.spec.ts">
+        <test-cases>
+          <case name="should return correct status distribution for valid date range"/>
+          <case name="should apply tenant isolation for county bureau users"/>
+          <case name="should return cached data when available"/>
+          <case name="should throw INVALID_DATE_FORMAT for invalid dates"/>
+          <case name="should throw INVALID_DATE_RANGE when end date before start date"/>
+          <case name="should calculate notAccepted correctly (status = REGISTERED)"/>
+          <case name="should calculate overdueNotCompleted correctly"/>
+          <case name="should calculate transferred correctly (including transfer records)"/>
+          <case name="should return all zeros when no data found"/>
+        </test-cases>
+      </test-file>
+    </backend-tests>
+
+    <test-commands>
+      <command>pnpm --filter api test -- --testPathPattern=statistics.service.spec.ts</command>
+      <command>pnpm --filter web build</command>
+      <command>pnpm tsc --noEmit</command>
+    </test-commands>
+  </testing-guidance>
+
+  <!-- ============================================== -->
+  <!-- SECTION 6: DEPENDENCIES                        -->
+  <!-- ============================================== -->
+  <dependencies>
+    <backend>
+      <dependency name="@nestjs/common" purpose="NestJS 核心模块"/>
+      <dependency name="@prisma/client" purpose="数据库 ORM"/>
+      <dependency name="class-validator" purpose="DTO 验证"/>
+    </backend>
+    <frontend>
+      <dependency name="antd" purpose="UI 组件库"/>
+      <dependency name="@ant-design/charts" purpose="图表库 (Column 柱状图)"/>
+      <dependency name="dayjs" purpose="日期处理"/>
+      <dependency name="xlsx" purpose="Excel 导出"/>
+    </frontend>
+  </dependencies>
+
+  <!-- ============================================== -->
+  <!-- SECTION 7: LEARNINGS FROM PREVIOUS STORIES     -->
+  <!-- ============================================== -->
+  <learnings-from-previous-stories>
+    <story id="7-4" title="报表3 - 数据统计表">
+      <learning>DTO 验证使用自定义 @IsDateRange 装饰器，可复用</learning>
+      <learning>前后端双层缓存（5 分钟有效期）模式已成熟</learning>
+      <learning>@CurrentTenant() 装饰器 + tenantOrgId 参数自动填充模式</learning>
+      <learning>statistics.service.ts 已达 467 行，新增方法应控制在 100 行以内</learning>
+      <learning>前端页面控制在 250 行以内</learning>
+    </story>
+    <story id="7-3" title="报表2 - 分类统计表">
+      <learning>getCategoryMatrix 方法展示了 Prisma groupBy 多维度聚合的最佳实践</learning>
+      <learning>CategoryMatrixResponseDto 结构可参考用于 StatusDistributionResponseDto</learning>
+    </story>
+  </learnings-from-previous-stories>
+
+</story-context>

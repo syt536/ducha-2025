@@ -1,0 +1,346 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>2</storyId>
+    <title>RBAC角色定义与权限矩阵</title>
+    <status>drafted</status>
+    <generatedAt>2025-11-30</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/2-2-rbac-role-permissions.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统管理员</asA>
+    <iWant>为用户分配角色并自动赋予对应权限</iWant>
+    <soThat>不同岗位用户只能访问其权限范围的功能</soThat>
+    <tasks>
+      <task id="1" ac="1">
+        <title>Prisma Schema 扩展与角色枚举</title>
+        <subtasks>
+          <subtask id="1.1">在 Prisma Schema 中定义 UserRole 枚举（已完成 - 见现有 schema.prisma）</subtask>
+          <subtask id="1.2">扩展 User 模型添加 role 字段（需验证现有 roles 字段是否满足单角色需求，当前为数组）</subtask>
+          <subtask id="1.3">生成数据库迁移（如需变更）</subtask>
+          <subtask id="1.4">更新种子数据脚本 - 为用户添加角色字段示例</subtask>
+        </subtasks>
+      </task>
+      <task id="2" ac="1">
+        <title>共享类型与常量定义</title>
+        <subtasks>
+          <subtask id="2.1">在 @minyisuqiu/shared 中定义 UserRole 枚举（已完成 - packages/shared/src/types/prisma-enums.ts）</subtask>
+          <subtask id="2.2">定义权限矩阵常量 - packages/shared/src/constants/permissions.ts</subtask>
+          <subtask id="2.3">创建角色工具函数 - isSystemAdmin, isCityLevel, isDistrictLevel 等</subtask>
+        </subtasks>
+      </task>
+      <task id="3" ac="2,4,6">
+        <title>NestJS RoleGuard 实现</title>
+        <subtasks>
+          <subtask id="3.1">创建 Roles 装饰器（已完成 - apps/api/src/modules/auth/decorators/roles.decorator.ts）</subtask>
+          <subtask id="3.2">实现 RolesGuard（已完成 - apps/api/src/modules/auth/guards/roles.guard.ts）</subtask>
+          <subtask id="3.3">扩展 JwtAuthGuard 注入用户上下文 - 确保 request.user 包含 role 字段</subtask>
+          <subtask id="3.4">在 OrganizationController 中应用 RoleGuard（已部分完成）</subtask>
+          <subtask id="3.5">完善全局异常过滤器 - 403 错误返回标准格式</subtask>
+        </subtasks>
+      </task>
+      <task id="4" ac="3">
+        <title>用户管理模块角色分配</title>
+        <subtasks>
+          <subtask id="4.1">扩展 CreateUserDto 添加 role 字段（当前为 roles 数组，需确认是否改为单角色）</subtask>
+          <subtask id="4.2">扩展 UpdateUserDto 添加 role 字段</subtask>
+          <subtask id="4.3">实现 UserService.create() 角色分配逻辑 - 验证当前用户有权限分配目标角色</subtask>
+          <subtask id="4.4">实现 UserService.update() 角色修改逻辑</subtask>
+        </subtasks>
+      </task>
+      <task id="5" ac="3,5">
+        <title>前端角色选择与权限控制</title>
+        <subtasks>
+          <subtask id="5.1">创建 RoleSelect 组件 - apps/web/src/components/business/RoleSelect.tsx</subtask>
+          <subtask id="5.2">在 UserForm 中集成 RoleSelect</subtask>
+          <subtask id="5.3">实现前端路由权限守卫（已有 RoleProtectedRoute 组件 - App.tsx）</subtask>
+          <subtask id="5.4">创建 403 无权限页面 - apps/web/src/pages/error/ForbiddenPage.tsx</subtask>
+          <subtask id="5.5">实现菜单权限过滤 - 在 Layout 组件中根据用户角色过滤菜单项</subtask>
+        </subtasks>
+      </task>
+      <task id="6" ac="2,4,6">
+        <title>权限矩阵文档与测试</title>
+        <subtasks>
+          <subtask id="6.1">编写权限矩阵文档 - docs/rbac-permission-matrix.md</subtask>
+          <subtask id="6.2">后端单元测试：RolesGuard - apps/api/src/modules/auth/guards/roles.guard.spec.ts</subtask>
+          <subtask id="6.3">后端集成测试：权限控制 - apps/api/test/rbac.e2e-spec.ts</subtask>
+          <subtask id="6.4">前端单元测试：RoleSelect - apps/web/src/components/business/RoleSelect.test.tsx</subtask>
+          <subtask id="6.5">前端集成测试：路由守卫</subtask>
+        </subtasks>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" fr="FR15">
+      <title>角色枚举定义</title>
+      <given>系统预定义6种角色</given>
+      <when>查看角色枚举定义</when>
+      <then>
+        <item>系统定义以下角色：SYSTEM_ADMIN, CITY_ADMIN, CITY_OPERATOR, DISTRICT_ADMIN, DISTRICT_HANDLER, TRANSFER_HANDLER</item>
+        <item>角色枚举存储在 Prisma Schema 的 UserRole enum</item>
+        <item>前后端共享角色枚举定义（通过 @minyisuqiu/shared）</item>
+      </then>
+      <status>部分完成 - Role enum 已在 prisma-enums.ts 中定义，但命名与 Story 定义有差异（DISTRICT_OPERATOR vs DISTRICT_HANDLER）</status>
+    </criterion>
+    <criterion id="AC2" fr="FR16">
+      <title>角色权限矩阵实现</title>
+      <given>不同角色用户已登录</given>
+      <when>访问 API 端点</when>
+      <then>
+        <item>SystemAdmin：可以访问所有 API（创建组织、创建用户、查看全局数据）</item>
+        <item>CityAdmin：可以管理市局和下级单位的用户，不能访问系统配置 API</item>
+        <item>CityOperator：可以登记投诉、派发、审核，不能管理用户</item>
+        <item>DistrictAdmin：只能管理本单位用户，不能访问其他单位</item>
+        <item>DistrictHandler：只能办理本单位投诉，不能管理用户</item>
+        <item>TransferHandler：只能处理移交投诉，不能访问其他功能</item>
+        <item>越权访问返回 403 Forbidden</item>
+      </then>
+    </criterion>
+    <criterion id="AC3">
+      <title>创建用户时角色分配</title>
+      <given>管理员创建用户时</given>
+      <when>填写用户创建表单</when>
+      <then>
+        <item>可以选择角色（下拉选择单个角色）</item>
+        <item>角色列表根据当前用户权限过滤</item>
+        <item>SystemAdmin 可以分配所有角色</item>
+        <item>CityAdmin 只能分配 CITY_OPERATOR, DISTRICT_ADMIN, DISTRICT_HANDLER, TRANSFER_HANDLER</item>
+        <item>DistrictAdmin 只能分配 DISTRICT_HANDLER</item>
+      </then>
+    </criterion>
+    <criterion id="AC4">
+      <title>RoleGuard 实现</title>
+      <given>后端 API 端点使用 @Roles() 装饰器</given>
+      <when>用户请求需要特定角色的 API</when>
+      <then>
+        <item>RoleGuard 验证用户 JWT 中的 role 字段</item>
+        <item>如果用户角色不在允许列表中，返回 403 Forbidden</item>
+        <item>错误响应包含明确的错误消息："权限不足：需要角色 [xxx]"</item>
+      </then>
+      <status>已实现基础版本 - 见 roles.guard.ts，需增强错误消息显示所需角色</status>
+    </criterion>
+    <criterion id="AC5">
+      <title>前端路由权限守卫</title>
+      <given>前端路由配置包含 meta.roles 字段</given>
+      <when>用户访问需要特定角色的页面</when>
+      <then>
+        <item>前端路由守卫检查当前用户角色</item>
+        <item>如果角色不符合，重定向到 403 页面或首页</item>
+        <item>菜单项根据角色动态显示/隐藏</item>
+      </then>
+      <status>已实现基础版本 - 见 App.tsx RoleProtectedRoute 组件，需添加 403 页面</status>
+    </criterion>
+    <criterion id="AC6">
+      <title>权限校验边界情况</title>
+      <given>用户 JWT 已过期或无效</given>
+      <when>访问受保护的 API</when>
+      <then>
+        <item>返回 401 Unauthorized（优先于 403）</item>
+        <item>用户角色为空或未定义时返回 403 Forbidden</item>
+      </then>
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/epics/epic-2-组织架构管理.md</path>
+        <title>Epic 2: 组织架构管理</title>
+        <section>Story 2.2: RBAC角色定义与权限矩阵</section>
+        <snippet>实现 RBAC 权限体系，6 种角色与权限矩阵，使用 NestJS RolesGuard + @Roles 装饰器</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic Technical Specification: 组织架构管理</title>
+        <section>Detailed Design - Data Models</section>
+        <snippet>UserRole 枚举定义、RolesGuard 实现、AC-6 角色权限定义、AC-7 角色权限限制详细说明</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/security-architecture.md</path>
+        <title>Security Architecture</title>
+        <section>授权策略</section>
+        <snippet>RBAC 权限守卫实现示例代码，@Roles 装饰器使用方式</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>Data Architecture</title>
+        <section>核心数据模型</section>
+        <snippet>User 模型包含 roles 字段（Role[]），Role 枚举定义 6 种角色</snippet>
+      </doc>
+      <doc>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design Specification</title>
+        <section>Core User Experience</section>
+        <snippet>市局/分县局用户视角差异，菜单项根据权限动态显示/隐藏</snippet>
+      </doc>
+    </docs>
+
+    <code>
+      <artifact>
+        <path>packages/shared/src/types/prisma-enums.ts</path>
+        <kind>enum-definition</kind>
+        <symbol>Role</symbol>
+        <lines>9-16</lines>
+        <reason>Role 枚举定义 - 前后端共享的角色类型，本 Story 核心依赖</reason>
+      </artifact>
+      <artifact>
+        <path>packages/shared/src/constants/roles.ts</path>
+        <kind>constants</kind>
+        <symbol>ROLE_LABELS, PRIVILEGED_ROLES, DEFAULT_DISTRICT_ROLES</symbol>
+        <lines>1-21</lines>
+        <reason>角色常量定义 - 中文名称映射和角色分组，本 Story 需扩展权限矩阵常量</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/decorators/roles.decorator.ts</path>
+        <kind>decorator</kind>
+        <symbol>Roles, ROLES_KEY</symbol>
+        <lines>1-7</lines>
+        <reason>已实现的 @Roles 装饰器 - 本 Story 核心组件，无需修改</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/guards/roles.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>RolesGuard</symbol>
+        <lines>1-38</lines>
+        <reason>已实现的 RolesGuard - 本 Story 核心组件，需增强错误消息</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/guards/jwt-auth.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>JwtAuthGuard</symbol>
+        <reason>JWT 认证守卫 - 需确保 request.user 包含完整的 roles 字段</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/organization/organization.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>OrganizationController</symbol>
+        <lines>44-59</lines>
+        <reason>已应用 RolesGuard 的参考示例 - @Roles(Role.SYSTEM_ADMIN) 装饰器用法</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/user/user.service.ts</path>
+        <kind>service</kind>
+        <symbol>UserService</symbol>
+        <lines>1-201</lines>
+        <reason>用户服务 - 需扩展角色分配逻辑和权限验证</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/user/dto/create-user.dto.ts</path>
+        <kind>dto</kind>
+        <symbol>CreateUserDto</symbol>
+        <lines>1-61</lines>
+        <reason>用户创建 DTO - 当前 roles 为数组类型，Story 要求单角色选择</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>User, Role enum</symbol>
+        <lines>9-36, 192-199</lines>
+        <reason>Prisma Schema - User.roles 为 Role[]，Role enum 定义 6 种角色</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/App.tsx</path>
+        <kind>component</kind>
+        <symbol>RoleProtectedRoute</symbol>
+        <lines>18-31</lines>
+        <reason>前端路由权限守卫组件 - 已实现基础版本，检查 allowedRoles</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/stores/auth.store.ts</path>
+        <kind>store</kind>
+        <symbol>useAuthStore</symbol>
+        <reason>认证状态管理 - 包含用户信息和 roles 字段</reason>
+      </artifact>
+    </code>
+
+    <dependencies>
+      <ecosystem name="node">
+        <package name="@nestjs/common" version="^10.x">Guards, Decorators, Exceptions</package>
+        <package name="@nestjs/jwt" version="^10.x">JWT 认证</package>
+        <package name="@prisma/client" version="^6.x">数据库 ORM</package>
+        <package name="class-validator" version="^0.14.x">DTO 验证</package>
+        <package name="class-transformer" version="^0.5.x">DTO 转换</package>
+        <package name="react" version="^18.x">UI 框架</package>
+        <package name="antd" version="^5.x">UI 组件库 - Select 组件用于角色选择</package>
+        <package name="zustand" version="^5.x">状态管理</package>
+        <package name="react-router-dom" version="^6.x">路由管理</package>
+      </ecosystem>
+      <workspace>
+        <package name="@minyisuqiu/shared">共享类型、枚举和工具函数</package>
+      </workspace>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="pattern">NestJS 模块化架构（Module + Service + Controller + DTO）</constraint>
+    <constraint type="pattern">使用 @Roles() 装饰器声明 API 所需角色</constraint>
+    <constraint type="pattern">使用 RolesGuard 在 Controller 级别或方法级别验证权限</constraint>
+    <constraint type="pattern">前端使用 RoleProtectedRoute 组件保护路由</constraint>
+    <constraint type="security">角色验证在 Guard 层执行，Service 层可选二次验证</constraint>
+    <constraint type="security">403 错误消息不泄露系统内部信息</constraint>
+    <constraint type="data">角色枚举值必须与 Prisma Schema 保持一致</constraint>
+    <constraint type="ux">角色名称使用 ROLE_LABELS 映射显示中文</constraint>
+    <constraint type="code-quality">每个 TypeScript 文件不超过 200 行</constraint>
+    <constraint type="code-quality">每层文件夹不超过 8 个文件</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>Roles Decorator</name>
+      <kind>decorator</kind>
+      <signature>@Roles(...roles: Role[]) - SetMetadata(ROLES_KEY, roles)</signature>
+      <path>apps/api/src/modules/auth/decorators/roles.decorator.ts</path>
+    </interface>
+    <interface>
+      <name>RolesGuard</name>
+      <kind>guard</kind>
+      <signature>implements CanActivate { canActivate(context: ExecutionContext): boolean }</signature>
+      <path>apps/api/src/modules/auth/guards/roles.guard.ts</path>
+    </interface>
+    <interface>
+      <name>Role Enum</name>
+      <kind>enum</kind>
+      <signature>enum Role { SYSTEM_ADMIN, CITY_ADMIN, CITY_OPERATOR, DISTRICT_ADMIN, DISTRICT_OPERATOR, TRANSFER_OPERATOR }</signature>
+      <path>packages/shared/src/types/prisma-enums.ts</path>
+    </interface>
+    <interface>
+      <name>CreateUserDto.roles</name>
+      <kind>dto-field</kind>
+      <signature>@IsArray() @IsEnum(Role, { each: true }) roles!: Role[]</signature>
+      <path>apps/api/src/modules/user/dto/create-user.dto.ts</path>
+    </interface>
+    <interface>
+      <name>RoleProtectedRoute</name>
+      <kind>react-component</kind>
+      <signature>({ children, allowedRoles }: { children: ReactElement; allowedRoles: Role[] }) => ReactElement</signature>
+      <path>apps/web/src/App.tsx</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      <paragraph>后端测试使用 Jest + Supertest，覆盖率目标 ≥80%。前端测试使用 Vitest + React Testing Library。所有 Guard 和 Service 需要单元测试，权限控制需要 E2E 测试验证越权访问被拒绝。</paragraph>
+    </standards>
+    <locations>
+      <location>apps/api/src/**/*.spec.ts</location>
+      <location>apps/api/test/*.e2e-spec.ts</location>
+      <location>apps/web/src/**/*.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea ac="AC1">验证 Role 枚举包含所有 6 种角色值</idea>
+      <idea ac="AC2">测试 DISTRICT_HANDLER 访问 POST /api/organizations 返回 403</idea>
+      <idea ac="AC2">测试 SYSTEM_ADMIN 访问所有 API 成功</idea>
+      <idea ac="AC3">测试 CityAdmin 创建用户时不能分配 SYSTEM_ADMIN 角色</idea>
+      <idea ac="AC3">测试 DistrictAdmin 只能分配 DISTRICT_HANDLER 角色</idea>
+      <idea ac="AC4">测试 RolesGuard 对无角色用户返回 403</idea>
+      <idea ac="AC4">测试 RolesGuard 对匹配角色返回 true</idea>
+      <idea ac="AC5">测试无权限用户访问受保护路由被重定向</idea>
+      <idea ac="AC5">测试菜单项根据角色正确显示/隐藏</idea>
+      <idea ac="AC6">测试过期 JWT 返回 401（优先于 403）</idea>
+      <idea ac="AC6">测试空角色用户返回 403</idea>
+    </ideas>
+  </tests>
+</story-context>

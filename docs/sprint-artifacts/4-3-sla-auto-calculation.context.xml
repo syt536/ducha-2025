@@ -1,0 +1,214 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>4</epicId>
+    <storyId>4.3</storyId>
+    <title>SLA时限自动计算(工作日算法)</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-05</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/4-3-sla-auto-calculation.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统</asA>
+    <iWant>在派发投诉时自动计算办理截止时间(派发次日起算第5个工作日24:00)并跳过周末和节假日</iWant>
+    <soThat>为督办管理提供准确的时间基准</soThat>
+    <tasks>
+### Task 1: 完善SlaService.calculateDeadline方法 - 节假日支持 (AC: 1, 2, 3, 4, 5, 6, 7)
+- [ ] 1.1 修改calculateDeadline方法,实现节假日查询和工作日判断逻辑
+- [ ] 1.2 实现isWorkingDay方法,按AC6优先级判断工作日
+- [ ] 1.3 实现loadHolidayCache方法,缓存节假日数据
+- [ ] 1.4 处理跨年场景,实现clearCacheForYear方法
+
+### Task 2: 节假日表数据准备 - Seed Script (AC: 2, 3, 5, 7)
+- [ ] 2.1 创建holidays-2025.seed.ts,加载2025年节假日数据
+- [ ] 2.2 更新seed.ts引入节假日seed
+- [ ] 2.3 运行seed脚本
+
+### Task 3: 单元测试 - SLA工作日计算覆盖 (AC: 1, 2, 3, 6, 7)
+- [ ] 3.1 扩展sla.service.spec.ts测试用例,覆盖基本工作日计算、节假日跳过、调休工作日、边界场景、缓存机制
+
+### Task 4: 集成测试 - 派发流程SLA计算验证 (AC: 8)
+- [ ] 4.1 在complaint.e2e-spec.ts添加E2E测试,验证批量派发时deadline自动计算和节假日跳过
+
+### Task 5: 文档更新 - SLA计算逻辑说明 (AC: 4, 6)
+- [ ] 5.1 更新docs/architecture/novel-pattern-designs.md的SLA计算引擎章节
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+**AC1: 基本工作日计算逻辑 (FR34, Story 4.3)**
+- Given 系统管理员已配置2025年的节假日数据
+- When 市局用户派发投诉(dispatchedAt = 2025-11-27 14:00)
+- Then 系统计算deadline = 2025-12-04 23:59:59 (派发次日起算第5个工作日,跳过周末)
+
+**AC2: 节假日跳过逻辑 (FR34, Story 4.3)**
+- Given 节假日表中标记某日为休息日(type=HOLIDAY)
+- When 计算工作日时遇到该日期
+- Then 跳过该日,不计入工作日
+
+**AC3: 调休工作日识别 (FR34, Story 4.3)**
+- Given 节假日表中标记某日为调休工作日(type=WORKDAY,如周六上班)
+- When 计算工作日时遇到该日期
+- Then 计入工作日
+
+**AC4: SlaService.calculateDeadline方法接口规范 (Architecture, Story 4.3)**
+- When 调用calculateDeadline(dispatchDate: Date): Promise&lt;Date&gt;
+- Then 方法返回准确的deadline Date对象(endOfDay格式,23:59:59)
+- And 使用date-fns库处理日期计算
+- And 从holidays表查询当年节假日数据并缓存到内存
+
+**AC5: 节假日表查询与缓存优化 (NFR-P2, Story 4.3)**
+- When SlaService首次计算当年SLA
+- Then 从holidays表查询当年所有节假日记录
+- And 将节假日数据缓存到内存Map结构
+- And 后续同年SLA计算直接使用缓存,避免重复数据库查询
+
+**AC6: 工作日判断优先级逻辑 (FR34, Story 4.3)**
+- When 执行isWorkingDay(date, holidays)方法
+- Then 按以下优先级判断:
+  1. holidays表中type=HOLIDAY → 非工作日
+  2. holidays表中type=WORKDAY → 工作日(即使是周六日)
+  3. 否则: 周一至周五为工作日,周六日为非工作日
+
+**AC7: 边界场景处理 (NFR-R2, Story 4.3)**
+- Given 派发时间为周五下午17:00
+- Then 起算日为周六,跳过周六日,从周一开始计数工作日
+
+- Given 派发时间在法定节假日期间
+- Then 起算日如为节假日,继续向后推移直到找到第1个工作日
+
+**AC8: SlaService集成到派发流程 (FR32-FR34, Story 4.3)**
+- Given Story 4.2的批量派发已实现
+- When ComplaintService.dispatchSingleComplaint方法执行
+- Then 调用slaService.calculateDeadline(dispatchedAt)计算deadline
+- And 将计算结果存储到complaint.deadline字段
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/epics/epic-4-派发与督办管理.md</path>
+        <title>Epic 4: 派发与督办管理</title>
+        <section>Story 4.3: SLA时限自动计算</section>
+        <snippet>实现智能派发推荐、批量派发、SLA自动计算和超期预警功能。系统在派发投诉时自动计算办理截止时间(派发次日起算第5个工作日24:00),并跳过周末和节假日。</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/novel-pattern-designs.md</path>
+        <title>Novel Pattern Designs - SLA计算引擎</title>
+        <section>2. SLA 计算引擎 (SLA Calculation Engine)</section>
+        <snippet>使用date-fns库处理日期计算,从holidays表查询节假日数据并缓存。工作日判断优先级: 节假日表type=HOLIDAY→非工作日, type=WORKDAY→工作日, 否则周一至周五为工作日。</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>Data Architecture - Holiday表定义</title>
+        <section>节假日表 (Holiday)</section>
+        <snippet>Holiday表包含date、name、type(HOLIDAY/WORKDAY)、year字段,支持唯一索引确保同一日期不重复。HolidayType枚举: HOLIDAY(节假日休息), WORKDAY(调休工作日)。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/workflow/sla.service.ts</path>
+        <kind>service</kind>
+        <symbol>SlaService</symbol>
+        <lines>1-86</lines>
+        <reason>SlaService已存在,包含calculateDeadline方法骨架、loadHolidayCache和isWorkingDay私有方法。本Story需完善该Service以支持节假日数据查询和缓存优化。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/workflow/sla.service.spec.ts</path>
+        <kind>test</kind>
+        <symbol>SlaService测试套件</symbol>
+        <lines>N/A</lines>
+        <reason>Story 4.2已创建单元测试框架,本Story需扩展测试用例覆盖节假日跳过、调休工作日、边界场景和缓存机制。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+        <kind>service</kind>
+        <symbol>ComplaintService.dispatchSingleComplaint</symbol>
+        <lines>N/A</lines>
+        <reason>Story 4.2的派发流程已调用slaService.calculateDeadline(),本Story完善该方法后自动生效,无需修改集成点。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>Holiday model</symbol>
+        <lines>166-177, 268-271</lines>
+        <reason>Holiday表和HolidayType枚举已定义,包含date、name、type、year字段。本Story使用该表进行节假日查询和缓存。</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <node>
+        <package name="date-fns" version="^4.1.0">日期计算库,提供addDays、endOfDay、format等函数</package>
+        <package name="@prisma/client" version="^7.0.1">ORM客户端,用于查询holidays表</package>
+        <package name="@nestjs/common" version="^11.0.1">NestJS核心依赖,提供Injectable装饰器</package>
+      </node>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+- **SLA计算引擎 (Novel Pattern)**: 封装为独立SlaService,支持工作日算法和节假日查询,使用date-fns处理日期,符合Architecture.md第93-450行的设计。
+- **节假日表结构 (Data Architecture)**: holidays表包含date、name、type(HOLIDAY/WORKDAY)、year字段,支持唯一索引确保同一日期不重复。参考data-architecture.md第166-177行。
+- **缓存优化 (NFR-P2)**: 节假日数据使用进程级内存Map缓存(Map&lt;number, HolidaySnapshot[]&gt;),避免每次SLA计算都查询数据库,提升性能。缓存按年份隔离,跨年自动切换。
+- **工作日判断优先级 (Business Rule)**: 节假日表优先级高于默认周一至周五规则,支持调休工作日(type=WORKDAY)覆盖周六日判断。
+- **集成点 (Story 4.2)**: 本Story完善了Story 4.2中SlaService的calculateDeadline方法,从简化实现(仅跳过周末)升级为完整节假日支持。
+- **依赖Story**: Story 4.2已创建SlaService骨架,本Story在此基础上添加节假日查询和缓存逻辑。Epic 8 Story 8.5将提供节假日配置UI。
+- **文件大小约束**: TypeScript文件不超过200行,需合理组织代码结构,避免单个文件过大。
+- **模块独立性**: SlaService应自包含,避免循环依赖,依赖通过构造函数注入。
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>SlaService.calculateDeadline</name>
+      <kind>method signature</kind>
+      <signature>async calculateDeadline(dispatchedAt: Date): Promise&lt;Date&gt;</signature>
+      <path>apps/api/src/modules/workflow/sla.service.ts:21</path>
+    </interface>
+    <interface>
+      <name>SlaService.loadHolidayCache</name>
+      <kind>private method</kind>
+      <signature>private async loadHolidayCache(year: number): Promise&lt;HolidaySnapshot[]&gt;</signature>
+      <path>apps/api/src/modules/workflow/sla.service.ts:44</path>
+    </interface>
+    <interface>
+      <name>SlaService.isWorkingDay</name>
+      <kind>private method</kind>
+      <signature>private isWorkingDay(date: Date, holidays: HolidaySnapshot[]): boolean</signature>
+      <path>apps/api/src/modules/workflow/sla.service.ts:73</path>
+    </interface>
+    <interface>
+      <name>Holiday Prisma Model</name>
+      <kind>database model</kind>
+      <signature>model Holiday { id String, date DateTime, name String, type HolidayType, year Int }</signature>
+      <path>apps/api/prisma/schema.prisma:166-177</path>
+    </interface>
+    <interface>
+      <name>HolidayType Enum</name>
+      <kind>enum</kind>
+      <signature>enum HolidayType { HOLIDAY, WORKDAY }</signature>
+      <path>apps/api/prisma/schema.prisma:268-271</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+使用Jest测试框架(NestJS默认)。单元测试覆盖Service层逻辑,使用Mock PrismaService模拟数据库查询。E2E测试使用Supertest验证完整API流程。测试文件命名: *.spec.ts(单元测试), *.e2e-spec.ts(E2E测试)。目标覆盖率: 核心业务逻辑&gt;80%。
+    </standards>
+    <locations>
+- apps/api/src/modules/workflow/sla.service.spec.ts - SlaService单元测试
+- apps/api/test/complaint.e2e-spec.ts - 派发流程E2E测试
+    </locations>
+    <ideas>
+**单元测试用例(扩展sla.service.spec.ts):**
+- AC1: 基本工作日计算 - 派发于2025-11-27 → deadline=2025-12-04 23:59:59
+- AC2: 节假日跳过 - 遇到HOLIDAY类型日期时跳过,deadline后延
+- AC3: 调休工作日 - type=WORKDAY的周六计入工作日,deadline提前
+- AC5: 节假日缓存机制 - 同年第二次调用使用缓存,验证prisma.holiday.findMany调用次数
+- AC7边界1: 派发于周五下午,跨周末计算deadline
+- AC7边界2: 起算日落在节假日,向后推移至第一个工作日
+
+**E2E测试用例(扩展complaint.e2e-spec.ts):**
+- AC8集成1: 批量派发时自动计算并保存deadline到complaint.deadline字段
+- AC8集成2: 节假日期间派发,deadline自动跳过节假日(Mock 2025-09-30派发,验证deadline跳过国庆假期)
+    </ideas>
+  </tests>
+</story-context>

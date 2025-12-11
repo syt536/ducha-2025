@@ -1,0 +1,319 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>4</epicId>
+    <storyId>4.2</storyId>
+    <title>单个派发与批量派发</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-05</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/4-2-single-batch-dispatch.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>支持单个派发和批量派发投诉至责任单位</iWant>
+    <soThat>提高工作效率</soThat>
+    <tasks>
+### Task 1: 后端 API 实现 - 批量派发端点 (AC: 5, 6, 7)
+- [ ] 1.1 在complaint.controller.ts添加批量派发端点,使用RolesGuard限制市局角色
+- [ ] 1.2 创建BatchDispatchDto和BatchDispatchResult接口
+- [ ] 1.3 在complaint.service.ts实现batchDispatch和dispatchSingleComplaint方法,使用Prisma事务
+- [ ] 1.4 验证组织单位合法性(不允许派发到移交部门)
+
+### Task 2: SLA 计算服务实现 (AC: 5)
+- [ ] 2.1 创建SlaService.calculateDeadline()方法,派发次日起算第5个工作日
+- [ ] 2.2 在WorkflowModule注册SlaService
+- [ ] 2.3 安装date-fns库
+
+### Task 3: 通知服务扩展 - 派发通知 (AC: 8)
+- [ ] 3.1 在notification.service.ts添加notifyComplaintDispatched方法
+- [ ] 3.2 定义NotificationType.COMPLAINT_DISPATCHED枚举
+
+### Task 4: 前端服务扩展 - 批量派发 API 调用 (AC: 5)
+- [ ] 4.1 在complaint.ts添加batchDispatchComplaints方法
+
+### Task 5: 前端组件实现 - 批量派发逻辑集成 (AC: 1, 2, 3, 4, 5)
+- [ ] 5.1 修改ComplaintListPage.tsx的派发按钮逻辑,支持批量选择
+- [ ] 5.2 修改DispatchModal.tsx支持批量派发,推荐单位一致性检测
+- [ ] 5.3 修改UnitSelector.tsx支持excludeTransferDept prop
+
+### Task 6: 单元测试与集成测试 (AC: 1-8)
+- [ ] 6.1 为ComplaintService.batchDispatch编写单元测试
+- [ ] 6.2 为SlaService.calculateDeadline编写单元测试
+- [ ] 6.3 为NotificationService.notifyComplaintDispatched编写单元测试
+- [ ] 6.4 为前端DispatchModal编写React Testing Library测试
+- [ ] 6.5 添加E2E测试用例
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+1. **AC1: 派发按钮显示条件** - 市局用户勾选单个或多个"已受理"投诉时显示"派发"按钮,如包含非已受理投诉则禁用并提示
+2. **AC2: 单个派发 - 推荐单位预选** - 单个派发时调用Story 4.1推荐引擎,如推荐单位存在则默认选中
+3. **AC3: 批量派发 - 推荐单位一致场景** - 批量派发时检测推荐单位相同则默认选中,显示"批量派发N件投诉"
+4. **AC4: 批量派发 - 推荐单位不一致场景** - 推荐单位不一致时不预选,显示提示信息"所选投诉推荐单位不一致,请手动选择责任单位"
+5. **AC5: 执行单个/批量派发** - 在事务中更新状态为DISPATCHED,设置assignedOrgId,计算deadline,创建WorkflowLog,发送通知
+6. **AC6: 派发事务原子性保证** - 批量派发失败时整个事务回滚,所有投诉状态不变
+7. **AC7: 数据隔离与权限验证** - UnitSelector仅显示用户有权访问的单位(不含移交部门),后端验证单位合法性
+8. **AC8: 派发通知触发** - 派发成功后向责任单位管理员和操作员发送COMPLAINT_DISPATCHED类型通知
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <!-- Epic 4 Documentation -->
+      <doc>
+        <path>docs/epics/epic-4-派发与督办管理.md</path>
+        <title>Epic 4: 派发与督办管理</title>
+        <section>Story 4.1 and 4.2</section>
+        <snippet>Story 4.1实现智能派发推荐引擎,Story 4.2实现单个派发与批量派发功能。批量派发使用事务确保原子性,调用SlaService计算deadline</snippet>
+      </doc>
+
+      <!-- Architecture Documentation -->
+      <doc>
+        <path>docs/architecture/novel-pattern-designs.md</path>
+        <title>Novel Pattern Designs</title>
+        <section>1. 投诉状态机 (Complaint State Machine)</section>
+        <snippet>状态转换规则: ACCEPTED → DISPATCHED。使用WorkflowService验证转换合法性</snippet>
+      </doc>
+
+      <doc>
+        <path>docs/architecture/novel-pattern-designs.md</path>
+        <title>Novel Pattern Designs</title>
+        <section>2. SLA 计算引擎 (SLA Calculation Engine)</section>
+        <snippet>计算截止时间(派发次日起算,第5个工作日24:00)。使用date-fns处理日期,跳过周末和节假日。节假日表结构包含type字段(HOLIDAY/WORKDAY)</snippet>
+      </doc>
+
+      <doc>
+        <path>docs/architecture/api-contracts.md</path>
+        <title>API Contracts</title>
+        <section>核心 API 端点</section>
+        <snippet>API统一响应格式: {success, data, message}。PUT /complaints/:id/dispatch用于派发投诉</snippet>
+      </doc>
+
+      <doc>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design Specification</title>
+        <section>6.1.2 业务核心自定义组件 - UnitSelector</section>
+        <snippet>UnitSelector组件:带搜索的下拉选择器,按行政层级分组,支持根据事发地自动预选推荐单位,并突出显示推荐项</snippet>
+      </doc>
+    </docs>
+
+    <code>
+      <!-- Backend Code -->
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>ComplaintController</symbol>
+        <lines>24-187</lines>
+        <reason>现有投诉控制器,需要添加PUT /complaints/batch-dispatch端点,使用RolesGuard限制市局角色</reason>
+      </artifact>
+
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+        <kind>service</kind>
+        <symbol>ComplaintService</symbol>
+        <lines>68-581</lines>
+        <reason>现有投诉服务,需要添加batchDispatch方法和dispatchSingleComplaint私有方法,使用Prisma事务确保原子性</reason>
+      </artifact>
+
+      <artifact>
+        <path>apps/api/src/modules/workflow/dispatch-recommendation.service.ts</path>
+        <kind>service</kind>
+        <symbol>DispatchRecommendationService</symbol>
+        <lines>10-214</lines>
+        <reason>Story 4.1实现的推荐引擎服务,批量派发时需调用recommendOrganization方法获取每个投诉的推荐单位</reason>
+      </artifact>
+
+      <artifact>
+        <path>apps/api/src/modules/workflow/workflow.module.ts</path>
+        <kind>module</kind>
+        <symbol>WorkflowModule</symbol>
+        <lines></lines>
+        <reason>需要在此模块注册SlaService,并exports给ComplaintModule使用</reason>
+      </artifact>
+
+      <!-- Frontend Code -->
+      <artifact>
+        <path>apps/web/src/services/complaint.ts</path>
+        <kind>service</kind>
+        <symbol>complaint service</symbol>
+        <lines>1-92</lines>
+        <reason>前端complaint API服务,需要添加batchDispatchComplaints方法,已有getRecommendedOrg方法可复用</reason>
+      </artifact>
+
+      <artifact>
+        <path>apps/web/src/pages/complaint/components/DispatchModal.tsx</path>
+        <kind>component</kind>
+        <symbol>DispatchModal</symbol>
+        <lines>16-100+</lines>
+        <reason>Story 4.1实现的派发对话框组件,需要扩展支持批量派发(接收complaintIds数组,检测推荐单位一致性)</reason>
+      </artifact>
+
+      <artifact>
+        <path>apps/web/src/pages/complaint/ComplaintListPage.tsx</path>
+        <kind>page</kind>
+        <symbol>ComplaintListPage</symbol>
+        <lines></lines>
+        <reason>投诉列表页面,需要添加批量选择逻辑,派发按钮状态管理(勾选已受理投诉时启用)</reason>
+      </artifact>
+
+      <artifact>
+        <path>apps/web/src/components/business/UnitSelector.tsx</path>
+        <kind>component</kind>
+        <symbol>UnitSelector</symbol>
+        <lines></lines>
+        <reason>单位选择器组件,需要添加excludeTransferDept prop,过滤移交部门</reason>
+      </artifact>
+    </code>
+
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^10.0.0">NestJS core decorators and exceptions</package>
+        <package name="@prisma/client" version="^6.0.0">Prisma ORM client for database operations</package>
+        <package name="date-fns" version="^4.1.0">需要安装 - 用于SLA计算服务的日期处理(addDays, format, endOfDay)</package>
+      </backend>
+      <frontend>
+        <package name="react" version="^18.3.0">React UI framework</package>
+        <package name="antd" version="^5.0.0">Ant Design component library</package>
+        <package name="axios" version="^1.0.0">HTTP client for API calls</package>
+      </frontend>
+      <shared>
+        <package name="@minyisuqiu/shared" version="workspace:*">Shared types and constants</package>
+      </shared>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <!-- Architecture Constraints -->
+    <constraint type="architecture">权限控制 (NFR-S2): 批量派发仅市局用户(CITY_ADMIN, CITY_OPERATOR)可用,使用NestJS RolesGuard在Controller层拦截</constraint>
+    <constraint type="architecture">事务原子性 (NFR-D1): 批量派发使用Prisma事务($transaction),确保全部成功或全部回滚,避免部分成功导致的数据不一致</constraint>
+    <constraint type="architecture">数据隔离: UnitSelector组件仅显示用户有权访问的单位,不包含移交部门(通过excludeTransferDept prop控制)</constraint>
+    <constraint type="architecture">状态机约束: 仅ACCEPTED状态的投诉可派发,后端验证状态合法性,不符合则抛出BusinessException触发事务回滚</constraint>
+
+    <!-- Implementation Constraints -->
+    <constraint type="implementation">SLA计算引擎: 派发时调用SlaService.calculateDeadline()计算deadline,使用date-fns处理日期,支持跳过周末和节假日(节假日表查询在Story 4.3完善,本Story使用简化实现)</constraint>
+    <constraint type="implementation">通知触发 (FR78-FR79): 派发成功后通过NotificationService向责任单位用户发送通知,记录到notifications表,前端通过消息中心查看</constraint>
+    <constraint type="implementation">文件位置约束: 后端DTO文件统一放在apps/api/src/modules/complaint/dto/目录,前端Service文件放在apps/web/src/services/目录</constraint>
+    <constraint type="implementation">命名规范: DTO类使用XxxDto后缀,Service类使用XxxService后缀,Controller方法使用动词+名词模式(如batchDispatch)</constraint>
+
+    <!-- Testing Constraints -->
+    <constraint type="testing">单元测试覆盖: 必须为ComplaintService.batchDispatch、SlaService.calculateDeadline、NotificationService.notifyComplaintDispatched编写单元测试</constraint>
+    <constraint type="testing">集成测试覆盖: 必须为DispatchModal组件编写React Testing Library测试,覆盖单个派发、批量派发(推荐一致/不一致)场景</constraint>
+    <constraint type="testing">E2E测试覆盖: 必须添加市局用户批量派发的E2E测试用例,验证状态变更为DISPATCHED</constraint>
+  </constraints>
+
+  <interfaces>
+    <!-- Backend API Interfaces -->
+    <interface>
+      <name>PUT /api/complaints/batch-dispatch</name>
+      <kind>REST endpoint</kind>
+      <signature>batchDispatch(@Body() dto: BatchDispatchDto): Promise&lt;ApiResponse&lt;BatchDispatchResult&gt;&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+      <description>批量派发投诉端点,接收complaintIds数组和organizationId,返回成功/失败计数</description>
+    </interface>
+
+    <interface>
+      <name>GET /api/complaints/:id/recommend-org</name>
+      <kind>REST endpoint</kind>
+      <signature>getRecommendedOrg(@Param('id') id: string): Promise&lt;RecommendationResult&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+      <description>已存在 - Story 4.1实现的推荐引擎API,批量派发时需调用此API获取每个投诉的推荐单位</description>
+    </interface>
+
+    <!-- Backend Service Interfaces -->
+    <interface>
+      <name>ComplaintService.batchDispatch</name>
+      <kind>service method</kind>
+      <signature>async batchDispatch(complaintIds: string[], organizationId: string, userId: string, notes?: string): Promise&lt;BatchDispatchResult&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+      <description>批量派发服务方法,使用Prisma事务遍历complaintIds,调用dispatchSingleComplaint处理每个投诉</description>
+    </interface>
+
+    <interface>
+      <name>SlaService.calculateDeadline</name>
+      <kind>service method</kind>
+      <signature>async calculateDeadline(dispatchedAt: Date): Promise&lt;Date&gt;</signature>
+      <path>apps/api/src/modules/workflow/sla.service.ts</path>
+      <description>计算派发deadline:派发次日起算第5个工作日的23:59:59,使用date-fns的addDays、format、endOfDay函数</description>
+    </interface>
+
+    <interface>
+      <name>NotificationService.notifyComplaintDispatched</name>
+      <kind>service method</kind>
+      <signature>async notifyComplaintDispatched(complaintId: string, organizationId: string, deadline: Date): Promise&lt;void&gt;</signature>
+      <path>apps/api/src/modules/notification/notification.service.ts</path>
+      <description>派发通知方法,向责任单位的管理员和操作员角色用户发送COMPLAINT_DISPATCHED类型通知</description>
+    </interface>
+
+    <!-- Frontend Service Interfaces -->
+    <interface>
+      <name>batchDispatchComplaints</name>
+      <kind>API service function</kind>
+      <signature>async function batchDispatchComplaints(dto: BatchDispatchDto): Promise&lt;BatchDispatchResult&gt;</signature>
+      <path>apps/web/src/services/complaint.ts</path>
+      <description>前端批量派发API调用,PUT /complaints/batch-dispatch</description>
+    </interface>
+
+    <!-- DTOs and Types -->
+    <interface>
+      <name>BatchDispatchDto</name>
+      <kind>DTO interface</kind>
+      <signature>{ complaintIds: string[]; organizationId: string; notes?: string }</signature>
+      <path>apps/api/src/modules/complaint/dto/batch-dispatch.dto.ts (新建)</path>
+      <description>批量派发请求DTO,包含投诉ID数组、目标单位ID和可选备注</description>
+    </interface>
+
+    <interface>
+      <name>BatchDispatchResult</name>
+      <kind>Result interface</kind>
+      <signature>{ successCount: number; failedCount: number; errors?: { complaintId: string; reason: string }[] }</signature>
+      <path>apps/api/src/modules/complaint/dto/batch-dispatch.dto.ts (新建)</path>
+      <description>批量派发结果,包含成功/失败计数和错误详情</description>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      本项目使用Jest作为后端测试框架,React Testing Library作为前端测试框架。测试标准:
+      - 后端单元测试覆盖率要求: Service层核心业务逻辑≥80%
+      - 前端组件测试覆盖率要求: 关键业务组件≥70%
+      - 测试文件命名: *.spec.ts (后端), *.test.tsx (前端)
+      - Mock策略: 使用jest.mock模拟Prisma、第三方服务和HTTP请求
+      - 断言库: Jest内置断言 + @testing-library/jest-dom
+    </standards>
+
+    <locations>
+      <!-- Backend Test Locations -->
+      <location>apps/api/src/modules/complaint/complaint.service.spec.ts</location>
+      <location>apps/api/src/modules/workflow/sla.service.spec.ts (新建)</location>
+      <location>apps/api/src/modules/notification/notification.service.spec.ts (新建或扩展)</location>
+
+      <!-- Frontend Test Locations -->
+      <location>apps/web/src/pages/complaint/components/__tests__/DispatchModal.test.tsx (扩展)</location>
+      <location>apps/web/src/pages/complaint/__tests__/ComplaintListPage.test.tsx (扩展)</location>
+
+      <!-- E2E Test Locations -->
+      <location>apps/api/test/e2e/complaint-dispatch.e2e-spec.ts (新建)</location>
+    </locations>
+
+    <ideas>
+      <!-- Backend Test Ideas mapped to ACs -->
+      <idea ac="AC5, AC6">ComplaintService.batchDispatch - 单个派发成功: 验证状态更新为DISPATCHED,设置assignedOrgId、dispatchedAt和deadline,创建WorkflowLog,调用NotificationService</idea>
+      <idea ac="AC5">ComplaintService.batchDispatch - 批量派发全部成功: 传入3个complaintIds,验证successCount=3,failedCount=0,所有投诉状态为DISPATCHED</idea>
+      <idea ac="AC6">ComplaintService.batchDispatch - 批量派发事务回滚: 第2个投诉状态不符合(非ACCEPTED),验证抛出BusinessException,所有投诉状态不变</idea>
+      <idea ac="AC7">ComplaintService.batchDispatch - 派发到移交部门失败: organizationId指向type=TRANSFER的单位,验证抛出BusinessException</idea>
+      <idea ac="AC5">SlaService.calculateDeadline - 派发于2025-11-27 14:00: 验证deadline=2025-12-04 23:59:59 (派发次日起算第5工作日)</idea>
+      <idea ac="AC5">SlaService.calculateDeadline - 派发于周五下午: 验证跳过周末,次周三为第5工作日</idea>
+      <idea ac="AC8">NotificationService.notifyComplaintDispatched - 创建通知记录: 验证创建N条notification记录,type=COMPLAINT_DISPATCHED,targetRole包含DISTRICT_ADMIN和DISTRICT_HANDLER</idea>
+
+      <!-- Frontend Test Ideas mapped to ACs -->
+      <idea ac="AC2">DispatchModal - 单个派发自动推荐: Mock getRecommendedOrg返回recommendedOrgId,验证UnitSelector默认选中推荐单位</idea>
+      <idea ac="AC3">DispatchModal - 批量派发推荐一致: 传入3个complaintIds,Mock所有推荐单位相同,验证默认选中推荐单位,标题显示"批量派发3件投诉"</idea>
+      <idea ac="AC4">DispatchModal - 批量派发推荐不一致: Mock推荐单位不同,验证显示警告Alert"所选投诉推荐单位不一致,请手动选择责任单位",不预选单位</idea>
+      <idea ac="AC5">DispatchModal - 点击确认调用API: Mock batchDispatchComplaints,点击"确认派发"按钮,验证调用API并传递正确的complaintIds和organizationId</idea>
+      <idea ac="AC1">ComplaintListPage - 派发按钮状态: 勾选3个已受理投诉,验证派发按钮启用;勾选包含非已受理投诉,验证按钮禁用并显示提示"只能派发已受理的投诉"</idea>
+
+      <!-- E2E Test Ideas -->
+      <idea ac="AC1-AC8">E2E - 市局用户批量派发流程: 登录市局账号→勾选3个已受理投诉→点击派发→选择责任单位→确认派发→验证投诉状态变更为DISPATCHED,assignedOrgId正确,deadline已设置</idea>
+    </ideas>
+  </tests>
+</story-context>

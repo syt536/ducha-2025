@@ -1,0 +1,37 @@
+.complaint-table-settings {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.complaint-table-checkboxes {
+  max-width: 220px;
+}
+
+.complaint-table-checkbox-item {
+  padding: 4px 0;
+}
+
+.react-resizable-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+/* AC2, AC3, AC8: SLA状态行高亮样式 */
+.sla-warning-row {
+  background-color: #fffbeb !important;
+}
+.sla-warning-row:hover > td {
+  background-color: #fef3c7 !important;
+}
+
+.sla-overdue-row {
+  background-color: #fef2f2 !important;
+}
+.sla-overdue-row:hover > td {
+  background-color: #fee2e2 !important;
+}

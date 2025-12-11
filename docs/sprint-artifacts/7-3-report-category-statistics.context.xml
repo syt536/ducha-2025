@@ -1,0 +1,298 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>7</epicId>
+    <storyId>3</storyId>
+    <title>报表2 - 分类统计表</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-10</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>D:\testtest\minyisuqiu\docs\sprint-artifacts\7-3-report-category-statistics.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>查看各单位各类别问题诉求的统计数据</iWant>
+    <soThat>了解问题分布情况</soThat>
+    <tasks>
+### Task 1: 后端 DTO 定义和验证 (AC: 1, 5, 6)
+- 1.1 创建 CategoryMatrixQueryDto: startDate, endDate, organizationId (optional)
+- 1.2 创建 CategoryMatrixResponseDto: organizations[], categories[], matrix[][], totals{}
+
+### Task 2: 后端统计计算服务扩展 (AC: 1, 3, 7)
+- 2.1 实现 getCategoryMatrix(query, tenantContext) 方法
+- 2.2 实现数据聚合逻辑（行列合计、总计）
+- 2.3 实现缓存策略（5分钟有效期）
+
+### Task 3: 后端 API 端点实现 (AC: 5, 6)
+- 3.1 添加 GET /statistics/category-matrix 端点
+- 3.2 实现错误处理（日期验证、NO_DATA_FOUND 等）
+
+### Task 4: 后端数据库查询优化 (AC: 7)
+- 4.1 验证复合索引 complaints(assignedOrgId, category, createdAt)
+- 4.2 测试查询性能（5000条记录 < 2秒）
+
+### Task 5: 后端单元测试 (AC: 1, 3, 6, 7)
+- 5.1 Service 测试（6+ 用例，包括数据隔离、缓存）
+- 5.2 Controller 测试（权限、入参验证）
+
+### Task 6: 前端 API 服务集成 (AC: 1, 5)
+- 6.1 实现 getCategoryMatrix API 方法
+- 6.2 添加前端缓存机制（5分钟）
+
+### Task 7: 前端 UI 组件实现 (AC: 1, 4, 8)
+- 7.1 创建 CategoryMatrixTable 组件
+- 7.2 添加时间范围选择器
+- 7.3 添加导出功能按钮
+- 7.4 实现工具提示（tooltip）
+
+### Task 8: 前端导出服务扩展 (AC: 4)
+- 8.1 实现 exportCategoryMatrix 方法（exceljs）
+- 8.2 前端添加导出调用和文件下载
+
+### Task 9: 集成测试与代码质量 (AC: 7)
+- 9.1 运行后端单元测试确保全部通过
+- 9.2 性能测试（5000条数据 < 2秒）
+- 9.3 代码质量检查（文件行数、TypeScript、lint）
+</tasks>
+  </story>
+
+  <acceptanceCriteria>
+### AC1: 分类统计表显示 (FR66)
+交叉统计表显示：行为单位，列为7个类别，单元格为投诉数量，包含合计行和列
+
+### AC2: 时间范围筛选 (FR66)
+支持选择起始日期和结束日期，仅统计指定时间范围内的投诉数据
+
+### AC3: 分县局数据隔离 (NFR-SEC2)
+分县局用户仅显示本单位的一行数据，完全隔离其他单位数据
+
+### AC4: Excel导出功能 (FR69)
+生成包含交叉统计表的Excel文件，文件名格式：分类统计_{起始日期}_{结束日期}.xlsx
+
+### AC5: API 端点定义 (FR66)
+GET /api/statistics/category-matrix，返回organizations、categories、matrix、totals结构
+
+### AC6: 错误处理 (FR66)
+处理INVALID_DATE_RANGE、INVALID_DATE_FORMAT、NO_DATA_FOUND、UNAUTHORIZED错误
+
+### AC7: 性能要求 (NFR-P1)
+API响应时间 < 2秒（5000条记录），支持5分钟缓存
+
+### AC8: UI 交互细节 (UX)
+数字格式化、鼠标悬停工具提示（数量+占比）、单位和类别列排序
+</acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-7.md</path>
+        <title>Epic 7 Technical Specification</title>
+        <section>APIs and Interfaces - Category Matrix API (lines 268-288)</section>
+        <snippet>GET /api/statistics/category-matrix with query parameters (startDate, endDate), returns organizations, categories, matrix (2D array), and totals structure. Data isolation automatically applied via TenantInterceptor.</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics/epic-7-统计分析与可视化.md</path>
+        <title>Epic 7: Statistics and Visualization</title>
+        <section>Story 7.3: Category Statistics Report (lines 84-113)</section>
+        <snippet>Cross-tabulation table (rows=units, cols=categories, values=complaint counts). 7 categories: LAW_ENFORCEMENT, TRAFFIC_MANAGEMENT, WINDOW_SERVICE, NOISE_COMPLAINT, PET_MANAGEMENT, FIRE_SAFETY, OTHER. Support time filtering, data isolation, and Excel export.</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>Data Architecture</title>
+        <section>Complaint Model and Indices (lines 50-95)</section>
+        <snippet>Complaint table with category (ComplaintCategory enum), assignedOrgId, createdAt. Existing indices: status, assignedOrgId, createdAt. May need composite index: complaints(assignedOrgId, category, createdAt) for performance.</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/security-architecture.md</path>
+        <title>Security Architecture</title>
+        <section>Multi-tenant Data Isolation (lines 1-50)</section>
+        <snippet>TenantInterceptor applies data isolation. Market bureau users see all data. District bureau users automatically filtered to their organizationId. RBAC guards control endpoint access.</snippet>
+      </doc>
+      <doc>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design Specification</title>
+        <section>Ant Design System and Components (lines 1-100)</section>
+        <snippet>Use Ant Design 5.x Table for cross-tab display, DatePicker for time filtering, Export button for Excel. Support hover tooltips showing counts and percentages. Column sorting by organization name and category columns.</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/statistics/statistics.service.ts</path>
+        <kind>service</kind>
+        <symbol>StatisticsService.calculateOverview</symbol>
+        <lines>1-100</lines>
+        <reason>Existing pattern for multi-metric calculation. Story 7.3 will add getCategoryMatrix method following similar structure: Prisma groupBy aggregation, date validation, tenant isolation via organizationId parameter.</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/statistics/statistics.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>StatisticsController</symbol>
+        <lines>1-80</lines>
+        <reason>Existing API endpoint pattern with caching, error handling, and tenant interceptor usage. Story 7.3 will add GET /statistics/category-matrix endpoint following same patterns: @UseGuards(JwtAuthGuard), @CurrentTenant() decorator, CacheService integration.</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/statistics/cache.service.ts</path>
+        <kind>service</kind>
+        <symbol>CacheService</symbol>
+        <lines>entire file</lines>
+        <reason>Caching mechanism for statistics data (5-minute TTL). Story 7.3 will use this service for category matrix data caching with key: category-matrix-{startDate}-{endDate}-{orgId}.</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/statistics/statistics.module.ts</path>
+        <kind>module</kind>
+        <symbol>StatisticsModule</symbol>
+        <reason>NestJS module providing StatisticsService, StatisticsController, CacheService, ReportService. Story 7.3 DTOs will be added to this module.</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/services/statistics.ts</path>
+        <kind>service</kind>
+        <symbol>fetchStatisticsOverview, exportAllComplaints</symbol>
+        <lines>1-80</lines>
+        <reason>Frontend API client using axios. Story 7.3 will add getCategoryMatrix and exportCategoryMatrix functions following same pattern: error handling, token-based auth, async API calls.</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/decorators/current-tenant.decorator.ts</path>
+        <kind>decorator</kind>
+        <symbol>CurrentTenant</symbol>
+        <reason>Custom decorator extracting organizationId from JWT token context. Essential for multi-tenant data isolation in category matrix queries.</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/interceptors/tenant.interceptor.ts</path>
+        <kind>interceptor</kind>
+        <symbol>TenantInterceptor</symbol>
+        <reason>Interceptor automatically applying organizationId filtering based on user role and org. Story 7.3 leverages this for data isolation: city users see all orgs, district users see only their org.</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <framework name="Backend">
+        <package name="@nestjs/common" version="^11.0.1">NestJS core framework for building scalable API endpoints</package>
+        <package name="@prisma/client" version="^7.0.1">ORM for database queries, groupBy() aggregation for category matrix</package>
+        <package name="class-validator" version="^0.14.3">DTO validation decorators (@IsISO8601, @IsDateString, @IsOptional)</package>
+        <package name="class-transformer" version="^0.5.1">DTO transformation and serialization</package>
+        <package name="exceljs" version="^4.4.0">Excel file generation for category matrix export</package>
+        <package name="date-fns" version="^4.1.0">Date manipulation for time range filtering</package>
+      </framework>
+      <framework name="Frontend">
+        <package name="react" version="^18.3">React UI framework</package>
+        <package name="antd" version="^5.x">Ant Design components: Table, DatePicker, Button, Card</package>
+        <package name="axios" version="^1.x">HTTP client for API calls</package>
+      </framework>
+      <framework name="Testing">
+        <package name="jest" version="^30.0.0">Unit test framework</package>
+        <package name="@nestjs/testing" version="^11.0.1">NestJS testing utilities for service/controller tests</package>
+      </framework>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>
+      <name>File Size Limits</name>
+      <description>Per CLAUDE.md code architecture guidelines: Backend services max 250 lines per file. Story 7.3 tasks must ensure getCategoryMatrix method + helper functions fit within file limits. If statistics.service.ts exceeds 250 lines, split into separate service class.</description>
+    </constraint>
+    <constraint>
+      <name>Multi-Tenant Data Isolation</name>
+      <description>All queries must respect organizationId filtering. District bureau users (DISTRICT_ADMIN, DISTRICT_OPERATOR) must see ONLY their unit's data (one row in matrix). City bureau users (CITY_ADMIN) see all units (complete matrix). Isolation enforced via @CurrentTenant() decorator and automatic WHERE clause filtering.</description>
+    </constraint>
+    <constraint>
+      <name>Category Definitions</name>
+      <description>Exactly 7 complaint categories as defined in Complaint.category enum: LAW_ENFORCEMENT, TRAFFIC_MANAGEMENT, WINDOW_SERVICE, NOISE_COMPLAINT, PET_MANAGEMENT, FIRE_SAFETY, OTHER. Must map these enum values to Chinese display names in UI and exports.</description>
+    </constraint>
+    <constraint>
+      <name>API Response Format</name>
+      <description>All statistics endpoints return standard ApiResponse structure: { success: boolean, data?: T, code?: string, message?: string, timestamp?: string }. Error codes must be specific: INVALID_DATE_RANGE, INVALID_DATE_FORMAT, NO_DATA_FOUND, UNAUTHORIZED, DATABASE_ERROR.</description>
+    </constraint>
+    <constraint>
+      <name>Performance Requirements</name>
+      <description>API response time must be < 2 seconds for 5000 complaint records. Requires database index on complaints(assignedOrgId, category, createdAt). Implement 5-minute caching for category matrix data. Excel export must complete in < 30 seconds.</description>
+    </constraint>
+    <constraint>
+      <name>DTO Validation</name>
+      <description>Use class-validator decorators for input validation: @IsISO8601() for dates, @IsOptional() for organizationId, @IsEnum() for category filters. Validate date range in service: endDate must be >= startDate. Return 400 with detailed error messages.</description>
+    </constraint>
+    <constraint>
+      <name>Architecture Patterns</name>
+      <description>Follow existing Story 7.1/7.2 patterns: Service layer handles business logic (aggregation, calculation), Controller handles HTTP/caching/errors, DTOs for type safety. Use Prisma groupBy() for multi-dimensional aggregation. Reuse CacheService for 5-min TTL caching.</description>
+    </constraint>
+    <constraint>
+      <name>Testing Standards</name>
+      <description>Minimum 6+ test cases for getCategoryMatrix: normal query, data isolation (district bureau sees 1 row), time range filtering, empty data handling, large dataset (5000 rows), cache hit validation. Controller tests: permission verification, input validation, error responses. Use @nestjs/testing TestingModule with MockPrismaService.</description>
+    </constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>GET /api/statistics/category-matrix</name>
+      <kind>REST endpoint</kind>
+      <signature>GET /api/statistics/category-matrix?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD&organizationId=UUID(optional)</signature>
+      <path>apps/api/src/modules/statistics/statistics.controller.ts</path>
+      <description>Fetch cross-tabulation matrix: rows=organizations, columns=7 categories, values=complaint counts. Automatically applies tenant isolation (district bureau sees 1 row, city bureau sees all). Returns organizations[], categories[], matrix[][], totals{}.</description>
+      <request_params>
+        - startDate: string (ISO 8601, required)
+        - endDate: string (ISO 8601, required)
+        - organizationId: string (optional, auto-filled for district bureau)
+      </request_params>
+      <response_format>
+{
+  "success": true,
+  "data": {
+    "organizations": ["铁东分局", "海城市局", ...],
+    "categories": ["执法办案", "交通管理", "窗口服务", "噪音扰民", "犬只管理", "消防", "其他"],
+    "matrix": [[12, 5, 8, 3, 2, 1, 4], [8, 10, 5, 7, 3, 0, 2], ...],
+    "totals": {
+      "byOrganization": [35, 35, ...],
+      "byCategory": [50, 30, 25, 20, 10, 5, 15],
+      "grand": 155
+    }
+  }
+}
+      </response_format>
+    </interface>
+    <interface>
+      <name>CategoryMatrixQueryDto</name>
+      <kind>TypeScript DTO interface</kind>
+      <signature>
+export class CategoryMatrixQueryDto {
+  @IsISO8601() startDate: string;
+  @IsISO8601() endDate: string;
+  @IsOptional() @IsUUID() organizationId?: string;
+}
+      </signature>
+      <path>apps/api/src/modules/statistics/dto/category-matrix-query.dto.ts</path>
+    </interface>
+    <interface>
+      <name>StatisticsService.getCategoryMatrix</name>
+      <kind>NestJS service method</kind>
+      <signature>async getCategoryMatrix(query: CategoryMatrixQueryDto, tenantOrgId?: string): Promise&lt;CategoryMatrixResponseDto&gt;</signature>
+      <path>apps/api/src/modules/statistics/statistics.service.ts</path>
+      <description>Core aggregation logic using Prisma groupBy([organizationId, category]). Applies tenant filtering. Calculates row/col/grand totals. Returns structured matrix response. Called from controller after cache miss.</description>
+    </interface>
+    <interface>
+      <name>useStatisticsCache hook</name>
+      <kind>React custom hook (optional)</kind>
+      <description>Frontend hook for fetching and caching category matrix data. Leverages Zustand store with 5-min TTL for client-side caching.</description>
+    </interface>
+    <interface>
+      <name>CategoryMatrixTable component</name>
+      <kind>React component</kind>
+      <signature>CategoryMatrixTable: React.FC&lt;{ data: CategoryMatrixResponseDto, loading: boolean, onExport: () =&gt; void }&gt;</signature>
+      <path>apps/web/src/components/business/CategoryMatrixTable.tsx</path>
+      <description>Renders Ant Design Table with dynamic columns (categories + total), dynamic rows (organizations + total), hover tooltips (count + %), column sorting. Integrates with DatePicker for time filtering and Export button for Excel download.</description>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>Backend testing uses Jest with NestJS TestingModule. Mock Prisma queries using jest.mock(). Service tests validate business logic (aggregation accuracy, tenant isolation, caching). Controller tests validate HTTP handling (status codes, error responses, permission checks). Frontend component tests use React Testing Library with user event simulation. All statistics operations logged via AuditLog for compliance.</standards>
+    <locations>Backend: apps/api/src/modules/statistics/*.spec.ts. Frontend: apps/web/src/components/business/*.spec.tsx (if applicable). Test data fixtures: apps/api/src/modules/statistics/__fixtures__/. Integration test configs: apps/api/test/jest-e2e.json</locations>
+    <ideas>
+1. **AC1 (Table Display)**: Test matrix correctness with known data (12 orgs × 7 categories, verify all cells populated, totals calculated correctly)
+2. **AC2 (Time Filtering)**: Test date range filter (5 complaints in Jan, 3 in Feb → verify Feb subset returned correctly)
+3. **AC3 (Data Isolation)**: Mock @CurrentTenant() returning district org ID, verify returned matrix has 1 row only (not all orgs)
+4. **AC4 (Excel Export)**: Generate matrix, call exportCategoryMatrix, verify XLSX file structure, header row, totals row, correct filename format
+5. **AC5 (API Contract)**: Mock Prisma, return test matrix, verify response matches expected JSON structure and field names
+6. **AC6 (Error Handling)**: Test endDate < startDate (expect INVALID_DATE_RANGE), invalid date format (expect INVALID_DATE_FORMAT), no data found (expect empty matrix or NO_DATA_FOUND)
+7. **AC7 (Performance)**: Mock 5000 complaint records, measure getCategoryMatrix execution time, assert < 2 sec, verify cache hit returns cached data instantly
+8. **AC8 (UI Interaction)**: Render CategoryMatrixTable with test data, verify column headers display category names, hover cell shows tooltip with percentage, sorting by organization name works
+    </ideas>
+  </tests>
+</story-context>
+</story-context>

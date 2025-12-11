@@ -1,0 +1,263 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>7</epicId>
+    <storyId>4</storyId>
+    <title>报表3 - 数据统计表</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-10</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/7-4-report-data-statistics.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>查看任选单位、类别、时间段的综合统计数据</iWant>
+    <soThat>全面了解投诉处理情况</soThat>
+    <tasks>
+      <task id="1" title="后端 DTO 定义和验证" ac="7,8">
+        <subtask id="1.1">创建 ComprehensiveStatisticsQueryDto</subtask>
+        <subtask id="1.2">创建 ComprehensiveStatisticsResponseDto</subtask>
+      </task>
+      <task id="2" title="后端统计计算服务扩展" ac="1,3,4,5,6,9">
+        <subtask id="2.1">实现 getComprehensiveStatistics 方法</subtask>
+        <subtask id="2.2">实现重复投诉识别逻辑</subtask>
+        <subtask id="2.3">实现百警投诉数计算</subtask>
+        <subtask id="2.4">实现环比和同比计算</subtask>
+        <subtask id="2.5">实现缓存策略</subtask>
+      </task>
+      <task id="3" title="后端 API 端点实现" ac="7,8">
+        <subtask id="3.1">添加 GET /statistics/comprehensive 端点</subtask>
+        <subtask id="3.2">实现错误处理</subtask>
+      </task>
+      <task id="4" title="后端单元测试" ac="1,3,4,5,6,8,9">
+        <subtask id="4.1">Service 层测试 (8+ 测试用例)</subtask>
+        <subtask id="4.2">Controller 层测试</subtask>
+      </task>
+      <task id="5" title="前端 API 服务集成" ac="7">
+        <subtask id="5.1">实现 fetchComprehensiveStatistics 方法</subtask>
+        <subtask id="5.2">实现前端缓存机制</subtask>
+      </task>
+      <task id="6" title="前端 UI 组件实现" ac="1,2,10">
+        <subtask id="6.1">创建 KpiCard 组件</subtask>
+        <subtask id="6.2">创建 ComprehensiveStatistics 页面</subtask>
+        <subtask id="6.3">实现筛选逻辑</subtask>
+        <subtask id="6.4">实现数据展示逻辑</subtask>
+      </task>
+      <task id="7" title="前端路由集成" ac="10">
+        <subtask id="7.1">添加路由 /statistics/comprehensive</subtask>
+        <subtask id="7.2">添加导航菜单入口</subtask>
+      </task>
+      <task id="8" title="集成测试与代码质量" ac="9">
+        <subtask id="8.1">运行后端单元测试</subtask>
+        <subtask id="8.2">性能测试 (&lt;3秒响应)</subtask>
+        <subtask id="8.3">前端集成测试</subtask>
+        <subtask id="8.4">代码质量检查</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="1" title="综合统计指标展示" fr="FR67">
+      <description>显示13项核心统计指标（投诉总量、超期率、退回率、满意率、重复投诉、环比、同比、比重、百警投诉数等），以卡片形式展示</description>
+    </ac>
+    <ac id="2" title="多维度筛选支持" fr="FR67">
+      <description>支持时间范围、单位、类别筛选；默认查询最近30天、当前用户单位、全部类别</description>
+    </ac>
+    <ac id="3" title="环比和同比计算" fr="FR67">
+      <description>环比：(本期-上期)/上期×100%；同比：(本期-去年同期)/去年同期×100%；除数为0时显示N/A</description>
+    </ac>
+    <ac id="4" title="重复投诉识别" fr="FR67">
+      <description>使用complainantPhone或complainantIdCard识别重复投诉人；重复次数=总投诉数-唯一投诉人数</description>
+    </ac>
+    <ac id="5" title="百警投诉数计算" fr="FR67">
+      <description>百警投诉数=投诉总量/警力人数×100；policeCount为0或null时显示N/A</description>
+    </ac>
+    <ac id="6" title="分县局数据隔离" fr="NFR-SEC2">
+      <description>分县局用户仅查看本单位数据；市局用户可查看所有单位</description>
+    </ac>
+    <ac id="7" title="API端点定义" fr="FR67">
+      <description>GET /api/statistics/comprehensive，Query参数：startDate、endDate、organizationId?、category?</description>
+    </ac>
+    <ac id="8" title="错误处理" fr="FR67">
+      <description>INVALID_DATE_RANGE(400)、ORGANIZATION_NOT_FOUND(404)、POLICE_COUNT_MISSING(422)、INSUFFICIENT_DATA(200返回null)</description>
+    </ac>
+    <ac id="9" title="性能要求" fr="NFR-P1">
+      <description>API响应&lt;3秒(90%请求)；5分钟缓存；前端渲染&lt;1秒</description>
+    </ac>
+    <ac id="10" title="UI交互细节" fr="UX">
+      <description>筛选区域+KPI卡片栅格布局(3/2/1列响应式)；加载状态Spin+Skeleton；空数据Empty</description>
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/sprint-artifacts/tech-spec-epic-7.md">
+        <title>Epic 7 技术规范</title>
+        <section>System Architecture Alignment, Detailed Design, APIs and Interfaces</section>
+        <snippet>StatisticsService 核心统计计算; 12项统计指标DTO定义; GET /api/statistics/comprehensive 端点; 5分钟缓存策略; TenantInterceptor 数据隔离</snippet>
+      </doc>
+      <doc path="docs/epics/epic-7-统计分析与可视化.md">
+        <title>Epic 7 详细需求</title>
+        <section>Story 7.4: 报表3 - 数据统计表</section>
+        <snippet>13项核心指标; KpiCard卡片展示; 重复投诉识别(complainantPhone/complainantIdCard); 百警投诉数=投诉总量/警力人数×100</snippet>
+      </doc>
+      <doc path="docs/ux-design-specification.md">
+        <title>UX设计规范</title>
+        <section>组件设计规范 - KpiCard</section>
+        <snippet>KpiCard基于Ant Design Card+Statistic; 包含标题、主指标、同比/环比小指标; 栅格布局3列</snippet>
+      </doc>
+      <doc path="docs/sprint-artifacts/7-3-report-category-statistics.md">
+        <title>Story 7.3 分类统计 (已完成)</title>
+        <section>Learnings from Previous Story</section>
+        <snippet>@IsDateRange装饰器可复用; 前后端双层缓存模式; @CurrentTenant()多租户隔离; 错误响应规范(INVALID_DATE_RANGE等)</snippet>
+      </doc>
+    </docs>
+    <code>
+      <!-- 核心服务：需要扩展/参考 -->
+      <file path="apps/api/src/modules/statistics/statistics.service.ts" kind="service">
+        <symbol>StatisticsService.calculateOverview</symbol>
+        <lines>13-89</lines>
+        <reason>已实现13项统计指标计算,包括重复投诉、环比同比、百警投诉数;Story 7.4 可直接复用或创建comprehensive端点映射到此方法</reason>
+      </file>
+      <file path="apps/api/src/modules/statistics/statistics.controller.ts" kind="controller">
+        <symbol>StatisticsController.getOverview</symbol>
+        <lines>28-88</lines>
+        <reason>现有/overview端点实现模式;需参照此模式添加/comprehensive端点</reason>
+      </file>
+      <file path="apps/api/src/modules/statistics/cache.service.ts" kind="service">
+        <symbol>CacheService</symbol>
+        <reason>5分钟缓存服务;可直接复用</reason>
+      </file>
+
+      <!-- DTOs: 需要新增/参考 -->
+      <file path="apps/api/src/modules/statistics/dto/statistics-overview.dto.ts" kind="dto">
+        <symbol>StatisticsOverviewDto</symbol>
+        <reason>13项指标响应DTO已定义;可直接复用或创建ComprehensiveStatisticsResponseDto继承</reason>
+      </file>
+      <file path="apps/api/src/modules/statistics/dto/statistics-query.dto.ts" kind="dto">
+        <symbol>StatisticsQueryDto</symbol>
+        <reason>查询参数DTO已定义;可复用@IsDateRange装饰器</reason>
+      </file>
+      <file path="apps/api/src/modules/statistics/dto/category-matrix-query.dto.ts" kind="dto">
+        <symbol>CategoryMatrixQueryDto</symbol>
+        <reason>参考日期范围验证模式</reason>
+      </file>
+
+      <!-- 前端服务: 需要扩展 -->
+      <file path="apps/web/src/services/statistics.ts" kind="service">
+        <symbol>fetchStatisticsOverview, fetchCategoryMatrix</symbol>
+        <reason>前端API服务和缓存模式;需添加fetchComprehensiveStatistics方法</reason>
+      </file>
+
+      <!-- 测试文件: 需要扩展 -->
+      <file path="apps/api/src/modules/statistics/statistics.service.spec.ts" kind="test">
+        <reason>现有统计服务单元测试;需添加comprehensive相关测试</reason>
+      </file>
+
+      <!-- 需要新建的文件 -->
+      <newFile path="apps/api/src/modules/statistics/dto/comprehensive-statistics-query.dto.ts" kind="dto">
+        <reason>综合统计查询参数DTO(Task 1.1)</reason>
+      </newFile>
+      <newFile path="apps/api/src/modules/statistics/dto/comprehensive-statistics-response.dto.ts" kind="dto">
+        <reason>综合统计响应DTO(Task 1.2)</reason>
+      </newFile>
+      <newFile path="apps/web/src/components/business/KpiCard.tsx" kind="component">
+        <reason>可复用KPI卡片组件(Task 6.1)</reason>
+      </newFile>
+      <newFile path="apps/web/src/pages/statistics/ComprehensiveStatistics.tsx" kind="page">
+        <reason>综合统计页面(Task 6.2)</reason>
+      </newFile>
+    </code>
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1">NestJS核心框架</package>
+        <package name="@prisma/client" version="^7.0.1">数据库ORM,用于聚合查询groupBy/aggregate</package>
+        <package name="class-validator" version="^0.14.3">DTO验证装饰器</package>
+        <package name="class-transformer" version="^0.5.1">DTO转换</package>
+        <package name="date-fns" version="^4.1.0">日期计算(环比/同比时间范围)</package>
+        <package name="exceljs" version="^4.4.0">Excel导出(已有)</package>
+        <package name="jest" version="^30.0.0">单元测试框架</package>
+      </backend>
+      <frontend>
+        <package name="react" version="^19.2.0">UI框架</package>
+        <package name="antd" version="^6.0.0">UI组件库(Card,Statistic,Row,Col,DatePicker,Select)</package>
+        <package name="@ant-design/icons" version="^6.1.0">图标(CaretUpOutlined,CaretDownOutlined)</package>
+        <package name="@ant-design/charts" version="^2.6.6">图表库(AntV G2Plot封装)</package>
+        <package name="axios" version="^1.13.2">HTTP客户端</package>
+        <package name="dayjs" version="^1.11.19">日期处理</package>
+        <package name="zustand" version="^5.0.8">状态管理</package>
+        <package name="react-router-dom" version="^7.0.2">路由</package>
+        <package name="vitest" version="^4.0.14">前端测试框架</package>
+      </frontend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture">后端新增方法位于 StatisticsService,不新建独立服务</constraint>
+    <constraint type="architecture">前端创建 pages/statistics/ 目录,ComprehensiveStatistics.tsx &lt; 200行</constraint>
+    <constraint type="architecture">KpiCard 组件创建于 components/business/ 目录,&lt; 100行</constraint>
+    <constraint type="pattern">复用 @CurrentTenant() 装饰器获取租户上下文</constraint>
+    <constraint type="pattern">复用 CacheService 实现5分钟缓存</constraint>
+    <constraint type="pattern">复用 @IsDateRange 装饰器验证日期范围</constraint>
+    <constraint type="security">分县局用户自动应用数据隔离(organizationId强制填充)</constraint>
+    <constraint type="performance">API响应时间 &lt; 3秒(90%请求)</constraint>
+    <constraint type="performance">前端卡片渲染 &lt; 1秒</constraint>
+    <constraint type="file-size">TypeScript文件 &lt; 200行(CLAUDE.md规范)</constraint>
+    <constraint type="error-handling">使用标准错误码:INVALID_DATE_RANGE,ORGANIZATION_NOT_FOUND,POLICE_COUNT_MISSING,INSUFFICIENT_DATA</constraint>
+  </constraints>
+  <interfaces>
+    <api name="GET /api/statistics/comprehensive" kind="REST endpoint">
+      <signature>
+        Query: startDate(string,required), endDate(string,required), organizationId?(string), category?(ComplaintCategory)
+        Response: { success:boolean, data:ComprehensiveStatisticsResponseDto }
+      </signature>
+      <path>apps/api/src/modules/statistics/statistics.controller.ts</path>
+    </api>
+    <interface name="ComprehensiveStatisticsQueryDto" kind="DTO">
+      <signature>startDate:string, endDate:string, organizationId?:string, category?:ComplaintCategory</signature>
+      <path>apps/api/src/modules/statistics/dto/comprehensive-statistics-query.dto.ts (新建)</path>
+    </interface>
+    <interface name="ComprehensiveStatisticsResponseDto" kind="DTO">
+      <signature>
+        current: { totalComplaints, overdueCount, overdueRate, returnCount, returnRate, satisfiedCount, unsatisfiedCount, satisfactionRate, repeatComplaintCount, proportion, complaintsPerHundredOfficers }
+        comparison: { mom, yoy }
+        period: { startDate, endDate }
+      </signature>
+      <path>apps/api/src/modules/statistics/dto/comprehensive-statistics-response.dto.ts (新建)</path>
+    </interface>
+    <interface name="KpiCardProps" kind="React Component">
+      <signature>title:string, value:number|string, unit?:string, trend?:'up'|'down'|'flat', trendValue?:number, loading?:boolean</signature>
+      <path>apps/web/src/components/business/KpiCard.tsx (新建)</path>
+    </interface>
+    <interface name="fetchComprehensiveStatistics" kind="function">
+      <signature>(startDate:string, endDate:string, organizationId?:string, category?:string) => Promise&lt;ComprehensiveStatisticsResponse&gt;</signature>
+      <path>apps/web/src/services/statistics.ts (扩展)</path>
+    </interface>
+  </interfaces>
+  <tests>
+    <standards>
+      后端使用Jest+@nestjs/testing进行单元测试,前端使用Vitest+@testing-library/react。
+      测试覆盖:正常流程、边界情况、错误处理、缓存验证、数据隔离。
+      Mock PrismaService和CacheService进行单元测试隔离。
+      前端测试:组件渲染、用户交互、API调用mock。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/statistics/statistics.service.spec.ts</location>
+      <location>apps/api/src/modules/statistics/statistics.controller.spec.ts</location>
+      <location>apps/web/src/components/business/__tests__/KpiCard.test.tsx (新建)</location>
+      <location>apps/web/src/pages/statistics/__tests__/ComprehensiveStatistics.test.tsx (新建)</location>
+    </locations>
+    <ideas>
+      <idea ac="1">测试13项指标计算准确性(投诉总量、超期率、满意率、重复投诉等)</idea>
+      <idea ac="3">测试环比计算:上升、下降、持平、除数为0返回N/A</idea>
+      <idea ac="3">测试同比计算:去年同期数据存在/不存在情况</idea>
+      <idea ac="4">测试重复投诉识别:手机号重复、身份证重复、混合情况</idea>
+      <idea ac="5">测试百警投诉数:policeCount为0返回N/A、全局加权平均</idea>
+      <idea ac="6">测试分县局数据隔离:organizationId自动填充和过滤</idea>
+      <idea ac="7">测试API端点参数验证:必填字段、日期格式、枚举值</idea>
+      <idea ac="8">测试错误响应:INVALID_DATE_RANGE、ORGANIZATION_NOT_FOUND等</idea>
+      <idea ac="9">测试缓存命中和过期(5分钟TTL)</idea>
+      <idea ac="10">测试KpiCard组件:正常渲染、趋势箭头颜色、加载状态</idea>
+    </ideas>
+  </tests>
+</story-context>

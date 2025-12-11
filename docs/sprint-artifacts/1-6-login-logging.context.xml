@@ -1,0 +1,260 @@
+<story-context id="1-6-login-logging" v="1.0">
+  <metadata>
+    <epicId>1</epicId>
+    <storyId>6</storyId>
+    <title>登录日志记录</title>
+    <status>ready-for-dev</status>
+    <generatedAt>2025-11-29</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/1-6-login-logging.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统管理员</asA>
+    <iWant>查看所有用户的登录历史（成功/失败）</iWant>
+    <soThat>追溯异常登录行为</soThat>
+    <tasks>
+      <task id="1" ac="1,2,3">
+        <title>创建 AuditService 服务</title>
+        <subtasks>
+          <subtask>1.1 在 apps/api/src/modules/audit 目录下创建 audit.module.ts、audit.service.ts</subtask>
+          <subtask>1.2 实现 log(auditData: CreateAuditLogDto) 方法，接收审计数据并存储到数据库</subtask>
+          <subtask>1.3 定义 CreateAuditLogDto 包含：action, resourceType, resourceId, userId, ipAddress, userAgent, details</subtask>
+          <subtask>1.4 在 AuditModule 中导出 AuditService 供其他模块使用</subtask>
+        </subtasks>
+      </task>
+      <task id="2" ac="1,3">
+        <title>集成登录成功日志记录</title>
+        <subtasks>
+          <subtask>2.1 在 AuthModule 中导入 AuditModule</subtask>
+          <subtask>2.2 在 AuthService.login() 方法中，登录成功后调用 auditService.log()</subtask>
+          <subtask>2.3 从请求上下文中获取 IP 地址和 User-Agent（通过 Controller 传递或使用 @Req 装饰器）</subtask>
+          <subtask>2.4 确保日志记录不阻塞登录响应（使用 try-catch 包裹，失败时仅打印错误）</subtask>
+        </subtasks>
+      </task>
+      <task id="3" ac="2,3">
+        <title>集成登录失败日志记录</title>
+        <subtasks>
+          <subtask>3.1 在 AuthService.login() 方法中，登录失败时调用 auditService.log()</subtask>
+          <subtask>3.2 区分失败原因：用户名不存在 vs 密码错误</subtask>
+          <subtask>3.3 失败日志的 userId 设为 null，details 中记录失败原因和尝试的 username</subtask>
+        </subtasks>
+      </task>
+      <task id="4" ac="4">
+        <title>创建审计日志查询 API</title>
+        <subtasks>
+          <subtask>4.1 创建 AuditController 提供 GET /api/audit-logs 端点</subtask>
+          <subtask>4.2 创建 AuditLogQueryDto 支持筛选参数：startDate, endDate, username, action, page, pageSize</subtask>
+          <subtask>4.3 实现 AuditService.findMany(query: AuditLogQueryDto) 方法</subtask>
+          <subtask>4.4 添加 @Roles(Role.SYSTEM_ADMIN, Role.CITY_ADMIN) 权限控制</subtask>
+          <subtask>4.5 返回分页结果，包含 items、total、page、pageSize</subtask>
+        </subtasks>
+      </task>
+      <task id="5" ac="4">
+        <title>前端审计日志页面（简化版）</title>
+        <subtasks>
+          <subtask>5.1 在 apps/web/src/pages/system/ 下创建 AuditLogPage.tsx</subtask>
+          <subtask>5.2 实现筛选表单：时间范围选择器、用户名输入框、操作类型下拉</subtask>
+          <subtask>5.3 实现日志列表表格：操作时间、用户名、操作类型、IP地址、User-Agent</subtask>
+          <subtask>5.4 集成分页组件</subtask>
+          <subtask>5.5 添加路由配置（仅管理员可访问）</subtask>
+        </subtasks>
+      </task>
+      <task id="6" ac="1,2,3,4,5">
+        <title>测试与验证</title>
+        <subtasks>
+          <subtask>6.1 创建 audit.service.spec.ts 单元测试</subtask>
+          <subtask>6.2 测试登录成功时日志记录（验证字段完整性）</subtask>
+          <subtask>6.3 测试登录失败时日志记录（验证失败原因记录）</subtask>
+          <subtask>6.4 测试查询 API（验证筛选和分页）</subtask>
+          <subtask>6.5 验证前后端构建通过：pnpm --filter api build &amp;&amp; pnpm --filter web build</subtask>
+        </subtasks>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="1" title="登录成功时记录审计日志">
+      <description>用户成功登录后，系统自动记录到 audit_logs 表，包含 userId、操作类型（LOGIN_SUCCESS）、IP地址、User-Agent、登录时间。resourceType = 'user'，resourceId = 用户ID</description>
+    </ac>
+    <ac id="2" title="登录失败时记录审计日志">
+      <description>用户登录失败后，系统自动记录到 audit_logs 表，包含 username、操作类型（LOGIN_FAILED）、IP地址、User-Agent、失败时间、失败原因。失败原因记录在 details JSON 字段中</description>
+    </ac>
+    <ac id="3" title="日志包含完整信息">
+      <description>每条登录日志必须包含：action (LOGIN_SUCCESS/LOGIN_FAILED)、resourceType ('user')、resourceId、userId、ipAddress、userAgent、details (JSON)、createdAt</description>
+    </ac>
+    <ac id="4" title="管理员可查询登录日志">
+      <description>管理员（SYSTEM_ADMIN、CITY_ADMIN）可在审计日志页面查询登录记录。支持按时间范围、用户名、操作类型筛选。列表显示：操作时间、用户名、操作类型、IP地址、User-Agent</description>
+    </ac>
+    <ac id="5" title="日志保留6个月">
+      <description>登录日志作为审计日志的一部分，遵循6个月保留策略。本 Story 实现日志记录功能，日志清理将在 Epic 8 实现</description>
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/epics.md</path>
+        <title>Epic Breakdown</title>
+        <section>Story 1.6: 登录日志记录</section>
+        <snippet>作为系统管理员，我想查看所有用户的登录历史（成功/失败），以便追溯异常登录行为。记录审计日志到 audit_logs 表，管理员可在审计日志页面查询登录记录。</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture.md</path>
+        <title>System Architecture</title>
+        <section>Data Architecture - AuditLog Model</section>
+        <snippet>AuditLog 模型包含 action, resourceType, resourceId, userId, ipAddress, userAgent, details, createdAt 字段，支持按 resourceType+resourceId、userId、createdAt 索引</snippet>
+      </doc>
+      <doc>
+        <path>docs/prd.md</path>
+        <title>Product Requirements</title>
+        <section>FR5 - 登录活动记录</section>
+        <snippet>系统记录所有登录活动（成功/失败、IP地址、登录时间、设备信息）。FR89-FR93 定义系统审计与日志需求，日志至少保存6个月。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/1-5-password-complexity-validation.md</path>
+        <title>Previous Story Reference</title>
+        <section>Dev Agent Record</section>
+        <snippet>PasswordService 创建模式可参考。auth.service.ts 已实现 login() 和 changePassword() 方法。项目使用 Prisma 7.x。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <file>
+        <path>apps/api/src/modules/auth/auth.service.ts</path>
+        <kind>service</kind>
+        <symbol>AuthService.login()</symbol>
+        <lines>27-55</lines>
+        <reason>需修改此方法添加登录成功/失败的审计日志记录调用���当前实现未记录日志。</reason>
+      </file>
+      <file>
+        <path>apps/api/src/modules/auth/auth.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>AuthController.login()</symbol>
+        <lines>12-20</lines>
+        <reason>需修改以获取 Request 对象中的 IP 地址和 User-Agent，传递给 AuthService</reason>
+      </file>
+      <file>
+        <path>apps/api/src/modules/auth/auth.module.ts</path>
+        <kind>module</kind>
+        <symbol>AuthModule</symbol>
+        <lines>全文</lines>
+        <reason>需导入 AuditModule 以使用 AuditService</reason>
+      </file>
+      <file>
+        <path>apps/api/src/app.module.ts</path>
+        <kind>module</kind>
+        <symbol>AppModule</symbol>
+        <lines>9-21</lines>
+        <reason>需注册新的 AuditModule</reason>
+      </file>
+      <file>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>AuditLog model</symbol>
+        <lines>145-162</lines>
+        <reason>AuditLog 模型已��义，包含所需字段。注意 userId 是必填的，但登录失败场景需要 nullable</reason>
+      </file>
+      <file>
+        <path>apps/api/src/modules/auth/password.service.ts</path>
+        <kind>service</kind>
+        <symbol>PasswordService</symbol>
+        <lines>全文</lines>
+        <reason>参考此服务的创建模式（module/service/dto 结构）来创建 AuditService</reason>
+      </file>
+      <file>
+        <path>apps/web/src/pages/system/UserManagementPage.tsx</path>
+        <kind>component</kind>
+        <symbol>UserManagementPage</symbol>
+        <lines>全文</lines>
+        <reason>参考此组件的 Table、筛选表单、分页实现模式来创建 AuditLogPage</reason>
+      </file>
+      <file>
+        <path>apps/web/src/App.tsx</path>
+        <kind>component</kind>
+        <symbol>App routes</symbol>
+        <lines>53-68</lines>
+        <reason>需添加 /system/audit-logs 路由配置</reason>
+      </file>
+    </code>
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1" />
+        <package name="@nestjs/config" version="^4.0.0" />
+        <package name="@nestjs/jwt" version="^11.0.0" />
+        <package name="@prisma/client" version="^7.0.1" />
+        <package name="class-validator" version="^0.14.3" />
+        <package name="class-transformer" version="^0.5.1" />
+        <package name="jest" version="^30.0.0" />
+      </backend>
+      <frontend>
+        <package name="react" version="^19.2.0" />
+        <package name="antd" version="^6.0.0" />
+        <package name="axios" version="^1.13.2" />
+        <package name="dayjs" version="^1.11.19" />
+        <package name="react-router-dom" version="^7.0.2" />
+        <package name="zustand" version="^5.0.8" />
+      </frontend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture">AuditService 应设计为可复用模块，后续所有审计日志（投诉操作、用户管理等）都通过此服务记录</constraint>
+    <constraint type="performance">日志记录应为非阻塞操作：即使日志写入失败，不应影响业务流程（登录成功仍返回 token）</constraint>
+    <constraint type="security">IP 地址获取需注意反向代理配置（X-Forwarded-For）</constraint>
+    <constraint type="code-size">所有文件不超过 200 行（TypeScript/JavaScript 硬性指标）</constraint>
+    <constraint type="module-structure">模块遵循 NestJS 标准结构（module/service/controller/dto）</constraint>
+    <constraint type="prisma">当前 schema.prisma 中 AuditLog.userId 是必填的 (@relation)，需修改为可选以支持登录失败场景</constraint>
+    <constraint type="roles">审计日志查询 API 仅限 SYSTEM_ADMIN 和 CITY_ADMIN 角色访问</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>POST /api/auth/login</name>
+      <kind>REST endpoint (existing)</kind>
+      <signature>POST /api/auth/login { username: string, password: string } => { success: true, data: { accessToken, expiresIn } }</signature>
+      <path>apps/api/src/modules/auth/auth.controller.ts:12-20</path>
+    </interface>
+    <interface>
+      <name>GET /api/audit-logs</name>
+      <kind>REST endpoint (new)</kind>
+      <signature>GET /api/audit-logs?startDate=&amp;endDate=&amp;username=&amp;action=&amp;page=1&amp;pageSize=20 => { success: true, data: { items: AuditLog[], total, page, pageSize } }</signature>
+      <path>apps/api/src/modules/audit/audit.controller.ts (to be created)</path>
+    </interface>
+    <interface>
+      <name>AuditService.log()</name>
+      <kind>function signature</kind>
+      <signature>log(data: CreateAuditLogDto): Promise&lt;void&gt;</signature>
+      <path>apps/api/src/modules/audit/audit.service.ts (to be created)</path>
+    </interface>
+    <interface>
+      <name>AuditService.findMany()</name>
+      <kind>function signature</kind>
+      <signature>findMany(query: AuditLogQueryDto): Promise&lt;{ items: AuditLog[], total: number, page: number, pageSize: number }&gt;</signature>
+      <path>apps/api/src/modules/audit/audit.service.ts (to be created)</path>
+    </interface>
+    <interface>
+      <name>CreateAuditLogDto</name>
+      <kind>DTO class</kind>
+      <signature>{ action: string, resourceType: string, resourceId: string, userId?: string, ipAddress?: string, userAgent?: string, details?: Record&lt;string, any&gt; }</signature>
+      <path>apps/api/src/modules/audit/dto/create-audit-log.dto.ts (to be created)</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>项目使用 Jest 30.x 进行单元测试。后端测试文件命名约定为 *.spec.ts，位于同目录下。使用 @nestjs/testing 的 Test.createTestingModule() 创建测试模块，mock PrismaService 等依赖。参考 password.service.spec.ts（24个测试用例）的测试模式。</standards>
+    <locations>
+      <location>apps/api/src/**/*.spec.ts</location>
+      <location>apps/api/test/**/*.e2e-spec.ts</location>
+    </locations>
+    <ideas>
+      <idea ac="1">测试登录成功时 AuditService.log() 被调用，验证传入参数包含正确的 action='LOGIN_SUCCESS'、userId、ipAddress、userAgent</idea>
+      <idea ac="2">测试登录失败（用户名不存在）时 AuditService.log() 被调用，验证 action='LOGIN_FAILED'、userId=null、details.reason='用户名不存在'</idea>
+      <idea ac="2">测试登录失败（密码错误）时 AuditService.log() 被调用，验证 action='LOGIN_FAILED'、details.reason='密码错误'</idea>
+      <idea ac="3">测试 CreateAuditLogDto 验证，确保必填字段验证正确</idea>
+      <idea ac="4">测试 GET /api/audit-logs 需要认证（无 token 返回 401）</idea>
+      <idea ac="4">测试 GET /api/audit-logs 需要管理员角色（非管理员返回 403）</idea>
+      <idea ac="4">测试筛选参数（startDate, endDate, username, action）正确过滤结果</idea>
+      <idea ac="4">测试分页参数（page, pageSize）正确返回分页结果</idea>
+    </ideas>
+  </tests>
+</story-context>

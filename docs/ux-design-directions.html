@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>鞍山市公安局民意感知中心 - 设计方向示意</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f7fa;
+            color: #1f2937;
+            line-height: 1.6;
+            padding: 32px 16px 48px;
+        }
+        .page { max-width: 1100px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 24px; margin-bottom: 6px; }
+        .header p { font-size: 13px; color: #6b7280; }
+        .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; justify-content: center; }
+        .tab {
+            padding: 6px 14px;
+            border-radius: 999px;
+            border: 1px solid #cbd5f5;
+            background: #e5edff;
+            color: #1e3a5f;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .tab.active { background: #1e3a5f; color: #fff; }
+        .screen {
+            display: none;
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+            border: 1px solid #e5e7eb;
+        }
+        .screen.active { display: block; }
+        .screen-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+        .wireframe {
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #d1d5db;
+            height: 360px;
+            background: #f3f4f6;
+            display: grid;
+            grid-template-columns: 180px 1fr;
+        }
+        .nav {
+            background: #1e3a5f;
+            color: #e5e7eb;
+            padding: 10px 8px;
+            font-size: 11px;
+        }
+        .nav-logo {
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.5);
+            margin-bottom: 8px;
+        }
+        .nav-item {
+            padding: 5px 8px;
+            border-radius: 4px;
+            margin-bottom: 4px;
+        }
+        .nav-item.active { background: rgba(255,255,255,0.18); }
+        .main {
+            display: grid;
+            grid-template-rows: 40px 1fr;
+            background: #f9fafb;
+        }
+        .topbar {
+            background: #fff;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            font-size: 11px;
+            color: #6b7280;
+        }
+        .content {
+            padding: 10px 12px;
+            display: grid;
+            grid-template-columns: 2fr 1.3fr;
+            gap: 8px;
+        }
+        .content-full { grid-template-columns: 1fr; }
+        .block {
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            font-size: 11px;
+        }
+        .block-title { color: #4b5563; margin-bottom: 4px; }
+        .placeholder {
+            flex: 1;
+            border-radius: 6px;
+            border: 1px dashed #e5e7eb;
+            background: repeating-linear-gradient(
+                -45deg,
+                #f9fafb,
+                #f9fafb 6px,
+                #f3f4f6 6px,
+                #f3f4f6 12px
+            );
+        }
+        .hint { margin-top: 6px; font-size: 11px; color: #6b7280; }
+        @media (max-width: 900px) {
+            .wireframe { grid-template-columns: 1fr; height: auto; }
+            .content { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <div class="header">
+            <h1>鞍山市公安局民意感知中心 - 设计方向示意</h1>
+            <p>经典政务中后台布局：左侧导航 + 顶部条 + 工作台 / 列表 / 表单 / 图表</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-screen="home">首页工作台</button>
+            <button class="tab" data-screen="list">投诉列表 + 详情</button>
+            <button class="tab" data-screen="form">投诉登记 / 办理</button>
+            <button class="tab" data-screen="dashboard">统计分析 / 领导驾驶舱</button>
+            <button class="tab" data-screen="branch">分县局工作台视角</button>
+        </div>
+
+        <div class="screen active" id="screen-home">
+            <div class="screen-title">首页工作台：一眼看到待办与风险</div>
+            <div class="wireframe">
+                <div class="nav">
+                    <div class="nav-logo">民意感知中心</div>
+                    <div class="nav-item active">首页工作台</div>
+                    <div class="nav-item">投诉管理</div>
+                    <div class="nav-item">统计分析</div>
+                    <div class="nav-item">账号与单位管理</div>
+                </div>
+                <div class="main">
+                    <div class="topbar">
+                        <span>市局 · 民意感知中心 · 今日概况</span>
+                        <span>搜索投诉 / 当前用户</span>
+                    </div>
+                    <div class="content">
+                        <div class="block">
+                            <div class="block-title">我的待办投诉（按紧急程度排序）</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">表格首列为标题，后续列为单位 / 剩余工作日 / 状态。</div>
+                        </div>
+                        <div class="block">
+                            <div class="block-title">风险与态势</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">小型图表区，用颜色区分已超期 / 即将超期 / 已办结。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="screen" id="screen-list">
+            <div class="screen-title">投诉列表 + 右侧详情抽屉</div>
+            <div class="wireframe">
+                <div class="nav">
+                    <div class="nav-logo">民意感知中心</div>
+                    <div class="nav-item">首页工作台</div>
+                    <div class="nav-item active">投诉管理</div>
+                    <div class="nav-item">统计分析</div>
+                </div>
+                <div class="main">
+                    <div class="topbar">
+                        <span>投诉列表 · 支持高级筛选</span>
+                        <span>新建投诉</span>
+                    </div>
+                    <div class="content">
+                        <div class="block">
+                            <div class="block-title">列表区</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">点击某一行，右侧滑出详情和“受理 / 派发 / 办结”等操作。</div>
+                        </div>
+                        <div class="block">
+                            <div class="block-title">详情抽屉区</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">展示投诉信息 / 流转记录 / 附件 / 操作按钮。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="screen" id="screen-form">
+            <div class="screen-title">投诉登记 / 办理表单（左右分区）</div>
+            <div class="wireframe">
+                <div class="nav">
+                    <div class="nav-logo">民意感知中心</div>
+                    <div class="nav-item">首页工作台</div>
+                    <div class="nav-item active">投诉管理</div>
+                </div>
+                <div class="main">
+                    <div class="topbar">
+                        <span>新建投诉 / 提交办理反馈</span>
+                        <span>保存草稿 · 返回列表</span>
+                    </div>
+                    <div class="content">
+                        <div class="block">
+                            <div class="block-title">基础信息区（左侧）</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">投诉人信息、联系方式、投诉内容，按照通话顺序排布。</div>
+                        </div>
+                        <div class="block">
+                            <div class="block-title">关联信息与附件（右侧）</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">涉及单位、类别、来源渠道、附件上传及提交按钮区。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="screen" id="screen-dashboard">
+            <div class="screen-title">统计分析 / 领导驾驶舱</div>
+            <div class="wireframe">
+                <div class="nav">
+                    <div class="nav-logo">民意感知中心</div>
+                    <div class="nav-item">首页工作台</div>
+                    <div class="nav-item">投诉管理</div>
+                    <div class="nav-item active">统计分析</div>
+                </div>
+                <div class="main">
+                    <div class="topbar">
+                        <span>领导驾驶舱 · 本月 · 全市</span>
+                        <span>导出报表</span>
+                    </div>
+                    <div class="content">
+                        <div class="block">
+                            <div class="block-title">投诉量趋势图</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">按月/周展示投诉总量及同比、环比变化。</div>
+                        </div>
+                        <div class="block">
+                            <div class="block-title">单位对比 / 指标卡片</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">展示各分县局的投诉量、超期率、满意率等关键指标。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="screen" id="screen-branch">
+            <div class="screen-title">分县局工作台视角</div>
+            <div class="wireframe">
+                <div class="nav">
+                    <div class="nav-logo">分局工作台</div>
+                    <div class="nav-item active">我的投诉</div>
+                    <div class="nav-item">统计（本单位）</div>
+                </div>
+                <div class="main">
+                    <div class="topbar">
+                        <span>铁东分局 · 经办人视角</span>
+                        <span>新建反馈</span>
+                    </div>
+                    <div class="content content-full">
+                        <div class="block">
+                            <div class="block-title">按时限排序的待办列表 + 简易统计</div>
+                            <div class="placeholder"></div>
+                            <div class="hint">上方为“我的待办 / 即将超期 / 已超期”等数字，下方为列表。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tabs = document.querySelectorAll('.tab');
+        const screens = {
+            home: document.getElementById('screen-home'),
+            list: document.getElementById('screen-list'),
+            form: document.getElementById('screen-form'),
+            dashboard: document.getElementById('screen-dashboard'),
+            branch: document.getElementById('screen-branch'),
+        };
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                Object.values(screens).forEach(s => s.classList.remove('active'));
+                const key = tab.getAttribute('data-screen');
+                const screen = screens[key];
+                if (screen) screen.classList.add('active');
+            });
+        });
+    </script>
+</body>
+</html>

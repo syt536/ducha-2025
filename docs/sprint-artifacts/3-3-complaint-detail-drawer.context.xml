@@ -1,0 +1,408 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>3</epicId>
+    <storyId>3.3</storyId>
+    <title>投诉详情抽屉展示</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-04</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/3-3-complaint-detail-drawer.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>用户</asA>
+    <iWant>点击投诉列表中的某一条投诉查看完整详情</iWant>
+    <soThat>了解投诉的全部信息和流转历史</soThat>
+    <tasks>
+### Task 1: 后端 API 扩展 - 投诉详情查询（AC: 1, 2, 3, 4, 5, 6）
+
+- [ ] 1.1 在 `apps/api/src/modules/complaint/complaint.controller.ts` 添加 `@Get(':id')` 端点，绑定 `JwtAuthGuard` 和 `RolesGuard`（支持所有角色查看）
+- [ ] 1.2 在 `complaint.service.ts` 实现 `findOneById(id: string, user: User)` 方法
+- [ ] 1.3 WorkflowLog 查询时按 `createdAt DESC` 排序，确保最新记录在前
+- [ ] 1.4 Attachment 查询时返回附件元数据（文件名、类型、大小、上传时间、下载 URL）
+- [ ] 1.5 更新 `apps/api/test/complaint.e2e-spec.ts`，添加 GET /complaints/:id 的测试用例
+
+### Task 2: 前端服务扩展 - 投诉详情 API 调用（AC: 1, 6）
+
+- [ ] 2.1 在 `apps/web/src/services/complaint.ts` 中已存在 `getById(id: string)` 方法（Story 3.2 已实现），验证返回类型包含完整关联数据
+- [ ] 2.2 在 `packages/shared/src/types/complaint.ts` 扩展 `Complaint` 类型
+- [ ] 2.3 定义 `WorkflowLog` 类型
+- [ ] 2.4 定义 `Attachment` 类型
+
+### Task 3: Drawer 主组件实现（AC: 1, 6）
+
+- [ ] 3.1 创建 `apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx`
+- [ ] 3.2 实现 Drawer 打开逻辑
+- [ ] 3.3 实现数据加载逻辑
+- [ ] 3.4 将 Drawer 内容拆分为 4 个子组件
+
+### Task 4: 基础信息卡片组件（AC: 2）
+
+- [ ] 4.1 创建 `apps/web/src/pages/complaint/components/ComplaintBasicInfo.tsx`
+- [ ] 4.2 使用 Ant Design `Card` + `Descriptions` 组件展示基础信息
+- [ ] 4.3 字段为空时显示"-"占位符
+- [ ] 4.4 时间格式化使用 Day.js，格式为 YYYY-MM-DD HH:mm
+
+### Task 5: 投诉内容卡片组件（AC: 3）
+
+- [ ] 5.1 创建 `apps/web/src/pages/complaint/components/ComplaintContent.tsx`
+- [ ] 5.2 使用 Card 组件展示投诉内容
+- [ ] 5.3 内容过长时启用滚动条（max-height: 400px; overflow-y: auto）
+
+### Task 6: 流转历史时间轴组件（AC: 4）
+
+- [ ] 6.1 创建 `apps/web/src/pages/complaint/components/ComplaintWorkflowTimeline.tsx`
+- [ ] 6.2 使用 Ant Design `Timeline` 组件展示流转记录
+- [ ] 6.3 Timeline 节点颜色映射
+- [ ] 6.4 如果 workflowLogs 为空，显示提示文本："暂无流转记录"
+
+### Task 7: 附件列表组件（AC: 5）
+
+- [ ] 7.1 创建 `apps/web/src/pages/complaint/components/ComplaintAttachmentList.tsx`
+- [ ] 7.2 根据 `attachments.length` 判断是否渲染卡片（长度为 0 则不渲染）
+- [ ] 7.3 使用 Card 组件展示附件列表，标题为"附件列表 (共 X 个)"
+- [ ] 7.4 根据 `fileType` 分组展示
+- [ ] 7.5 下载按钮点击时调用附件下载 API
+
+### Task 8: 集成到投诉列表页面（AC: 1）
+
+- [ ] 8.1 在 `apps/web/src/pages/complaint/ComplaintListPage.tsx` 中引入 `ComplaintDetailDrawer` 组件
+- [ ] 8.2 添加状态管理
+- [ ] 8.3 修改 ComplaintTable 组件的"查看"按钮和投诉编号点击事件
+- [ ] 8.4 在页面底部渲染 Drawer
+- [ ] 8.5 测试 Drawer 打开/关闭流程是否正常
+
+### Task 9: 单元测试与集成测试（AC: 1-6）
+
+- [ ] 9.1 为 `ComplaintDetailDrawer` 编写 React Testing Library 测试
+- [ ] 9.2 为各子组件编写单元测试
+- [ ] 9.3 更新 E2E 测试，验证从列表点击到详情页的完整流程
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+**AC1: Drawer 组件打开与布局呈现（FR26，Story 3.3）**
+- Given 用户在投诉列表页面
+- When 点击某条投诉的"查看"按钮或点击投诉编号
+- Then 从屏幕右侧滑出 Drawer 抽屉组件，宽度为 720px
+- And Drawer 标题显示投诉编号 + 当前状态 Tag（使用 ComplaintStatusTag 组件）
+- And 用户可通过点击关闭按钮、按 Esc 键或点击遮罩层关闭 Drawer
+
+**AC2: 基础信息卡片展示（FR26，Story 3.3）**
+- Given Drawer 已打开
+- When 数据加载完成
+- Then 显示"基础信息"卡片，包含投诉编号、登记时间、当前状态、剩余工作日（SLAIndicator 组件）
+- And 使用 Descriptions 组件展示投诉人信息、投诉渠道、投诉类别
+- And 每行两列布局
+
+**AC3: 投诉内容卡片展示（FR26，Story 3.3）**
+- Given Drawer 已打开且数据加载完成
+- When 用户查看投诉内容区域
+- Then 显示"投诉内容"卡片，包含事发地点和投诉详情（完整文本，保留换行和格式）
+- And 投诉详情文本框支持滚动（如内容过长）
+- And 文本内容左对齐，使用合适的行高提升可读性
+
+**AC4: 流转历史时间轴展示（FR26，Story 3.3）**
+- Given Drawer 已打开且数据加载完成
+- When 用户查看流转历史区域
+- Then 显示"流转历史"卡片，使用 Timeline 组件展示完整流转记录
+- And 每个 Timeline 节点显示：操作时间、操作人、操作内容、备注信息
+- And 流转记录按时间倒序排列（最新的在最上方）
+- And Timeline 节点颜色根据状态区分
+
+**AC5: 附件列表展示（FR50，Story 3.3 基础版）**
+- Given Drawer 已打开且投诉包含附件
+- When 用户查看附件区域
+- Then 显示"附件列表"卡片，展示所有上传的附件
+- And 根据附件类型不同展示方式（图片、音频、文档）
+- And 如果投诉没有附件，隐藏此卡片
+- And 附件列表支持下载
+
+**AC6: 加载状态与错误处理（NFR-P1，Story 3.3）**
+- Given 用户点击查看投诉详情
+- When 后端 API 请求进行中
+- Then Drawer 内容区域显示 Spin 加载器或 Skeleton 占位符
+- And API 响应时间 < 500ms（单条数据查询）
+- Given API 请求失败（网络错误或投诉不存在）
+- When 错误发生
+- Then 显示 Message.error 提示："加载投诉详情失败，请重试"
+- And Drawer 自动关闭或显示重新加载按钮
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <artifact>
+        <path>docs/prd/functional-requirements功能需求.md</path>
+        <title>功能需求 - FR26 投诉详情查看</title>
+        <section>3. 投诉登记与查询</section>
+        <snippet>**FR26:** 用户可以查看投诉件的详细信息。**FR27:** 用户可以查看投诉件的完整流转历史（谁在何时执行了什么操作）</snippet>
+      </artifact>
+      <artifact>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design - 投诉详情抽屉设计</title>
+        <section>4.1 Chosen Design Approach - 投诉管理页面</section>
+        <snippet>点击某一行时，从右侧滑出详情抽屉（Drawer），展示投诉基础信息、流转记录、附件等。关键操作集中在表格上方和详情抽屉顶部，减少页面跳转</snippet>
+      </artifact>
+      <artifact>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design - ComplaintStatusTag 组件</title>
+        <section>6.1 Component Strategy - 业务核心自定义组件</section>
+        <snippet>ComplaintStatusTag 统一展示投诉状态（待受理、办理中、即将超期、已超期、已办结、已移交等），基于 Ant Design Tag 组件，内置颜色与图标映射</snippet>
+      </artifact>
+      <artifact>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design - SLAIndicator 组件</title>
+        <section>6.1 Component Strategy - 业务核心自定义组件</section>
+        <snippet>SLAIndicator 突出显示距离超期的剩余工作日，数字 + 颜色（>2天为绿色，1天为橙色，超期为红色）+ 可选小图标，用于投诉列表、详情页头部</snippet>
+      </artifact>
+      <artifact>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>数据架构 - Complaint 和 WorkflowLog 表结构</title>
+        <section>核心数据模型</section>
+        <snippet>Complaint 表包含关联字段：createdBy (User), assignedOrg (Organization), transferredOrg (Organization), workflowLogs (WorkflowLog[]), attachments (Attachment[])</snippet>
+      </artifact>
+      <artifact>
+        <path>docs/epics/epic-3-投诉登记与受理.md</path>
+        <title>Epic 3 - Story 3.3 投诉详情抽屉展示</title>
+        <section>Story 3.3</section>
+        <snippet>从右侧滑出 Drawer (宽度720px)，显示基础信息卡片、投诉内容卡片、流转历史时间轴、附件列表。使用 Timeline 组件展示操作时间、操作人、操作内容</snippet>
+      </artifact>
+      <artifact>
+        <path>docs/sprint-artifacts/tech-spec-epic-3.md</path>
+        <title>Epic 3 技术规范 - API 和数据模型</title>
+        <section>Data Models and Contracts</section>
+        <snippet>API: GET /api/v1/complaints/:id 返回 Complaint (包含关联)。WorkflowLog 表结构包含 fromStatus, toStatus, action, comment, operatorId, createdAt</snippet>
+      </artifact>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>ComplaintController</symbol>
+        <lines>1-57</lines>
+        <reason>已实现 POST /complaints 和 GET /complaints 端点，需添加 GET /complaints/:id 端点用于获取投诉详情</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+        <kind>service</kind>
+        <symbol>ComplaintService.findOne</symbol>
+        <lines>232-257</lines>
+        <reason>已实现 findOne 方法，包含完整的数据隔离逻辑和关联数据加载（workflowLogs, attachments, assignedOrg, transferredOrg, createdBy）</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/services/complaint.ts</path>
+        <kind>service</kind>
+        <symbol>fetchComplaintDetail</symbol>
+        <lines>26-29</lines>
+        <reason>已实现前端 API 调用方法 fetchComplaintDetail(complaintId)，返回 Complaint 类型</reason>
+      </artifact>
+      <artifact>
+        <path>packages/shared/src/types/complaint.ts</path>
+        <kind>types</kind>
+        <symbol>Complaint</symbol>
+        <lines>14-30</lines>
+        <reason>Complaint 类型定义，需扩展以包含 createdBy, workflowLogs, attachments 等关联数据</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/components/business/ComplaintStatusTag.tsx</path>
+        <kind>component</kind>
+        <symbol>ComplaintStatusTag</symbol>
+        <lines>1-39</lines>
+        <reason>已实现状态标签组件，可直接复用于 Drawer 标题和详情卡片中显示投诉状态</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/components/business/SLAIndicator.tsx</path>
+        <kind>component</kind>
+        <symbol>SLAIndicator</symbol>
+        <lines>1-58</lines>
+        <reason>已实现 SLA 指示器组件，可复用于详情卡片显示剩余工作日</reason>
+      </artifact>
+      <artifact>
+        <path>docs/architecture/data-architecture.md</path>
+        <kind>schema</kind>
+        <symbol>WorkflowLog</symbol>
+        <lines>98-112</lines>
+        <reason>WorkflowLog 表定义，包含 fromStatus, toStatus, action, comment, operatorId, complaintId 字段</reason>
+      </artifact>
+      <artifact>
+        <path>docs/architecture/data-architecture.md</path>
+        <kind>schema</kind>
+        <symbol>Attachment</symbol>
+        <lines>114-128</lines>
+        <reason>Attachment 表定义，包含 fileName, fileType, fileSize, filePath, uploaderId, complaintId 字段</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <frontend>
+        <package name="react" version="^19.2.0">UI 框架</package>
+        <package name="antd" version="^6.0.0">UI 组件库 (Drawer, Card, Descriptions, Timeline, Image)</package>
+        <package name="@ant-design/icons" version="^6.1.0">图标库</package>
+        <package name="dayjs" version="^1.11.19">日期格式化 (YYYY-MM-DD HH:mm)</package>
+        <package name="axios" version="^1.13.2">HTTP 客户端</package>
+        <package name="zustand" version="^5.0.8">状态管理</package>
+      </frontend>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1">NestJS 核心框架</package>
+        <package name="@prisma/client" version="^7.0.1">ORM 客户端</package>
+        <package name="class-validator" version="^0.14.3">DTO 验证</package>
+        <package name="class-transformer" version="^0.5.1">DTO 转换</package>
+      </backend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+**架构约束:**
+- **API 关联数据加载:** Drawer 详情页需要一次性加载完整的关联数据（createdBy, assignedOrg, workflowLogs, attachments），避免多次请求。使用 Prisma `include` 语法一次性查询所有关联表（参考 docs/architecture/data-architecture.md#核心数据模型）
+- **租户权限验证:** 分县局用户只能查看 `assignedOrgId` 或 `transferredOrgId` 匹配本单位的投诉详情，需在 Service 层调用 `DataScopeService.canAccessComplaint(user, complaint)` 进行权限校验（参考 Story 2.6 和 docs/architecture/novel-pattern-designs.md#3-多租户数据隔离）
+- **Drawer 组件最佳实践:** Drawer 宽度固定 720px，内容区域使用 Card 分组，保持视觉清晰。关闭时清空状态，避免缓存旧数据（参考 docs/ux-design-specification.md Ant Design 使用规范）
+- **流转历史展示:** WorkflowLog 表记录每次状态转换，需按时间倒序显示。操作人信息需关联 User 表和 Organization 表，格式为"姓名 (单位名称)"（参考 docs/architecture/data-architecture.md）
+- **附件处理:** 本 Story 仅实现附件展示和下载，附件上传功能留待 Story 5.2 实现。附件 URL 由后端生成（可能是本地文件路径或文件服务 URL，参考 ADR-005 本地文件存储决策）
+- **性能考虑:** 单条投诉详情查询响应时间 < 500ms，需为 `complaints` 表主键 `id` 创建索引（Prisma 默认已创建），附件数量较多时可考虑分页加载（Post-MVP 优化）
+
+**代码架构硬性指标:**
+- 每个组件文件不超过 200 行（TypeScript）
+- ComplaintDetailDrawer 拆分为 4 个子组件，避免单文件过大
+- 避免循环依赖，组件之间通过 props 传递数据
+- 使用 TypeScript 严格类型检查，避免 any 类型
+  </constraints>
+
+  <interfaces>
+**REST API:**
+- **GET /api/v1/complaints/:id**
+  - 请求参数: id (路径参数, UUID)
+  - 响应: ApiResponse&lt;Complaint&gt;
+  - 包含关联: createdBy { id, realName }, assignedOrg { id, name }, transferredOrg { id, name }, workflowLogs (按 createdAt DESC 排序), attachments
+  - 权限: JwtAuthGuard + RolesGuard (所有角色可访问)
+  - 数据隔离: 分县局用户仅可访问本单位投诉
+
+**TypeScript 类型扩展:**
+```typescript
+// packages/shared/src/types/complaint.ts
+export interface UserSummary {
+  id: string;
+  realName: string;
+  organizationName?: string;
+}
+
+export interface WorkflowLog {
+  id: string;
+  fromStatus: ComplaintStatus;
+  toStatus: ComplaintStatus;
+  action: string;
+  comment?: string;
+  operatorId: string;
+  operator?: UserSummary;
+  createdAt: string;
+}
+
+export interface Attachment {
+  id: string;
+  fileName: string;
+  fileType: string; // 'audio' | 'image' | 'document'
+  fileSize: number;
+  uploadedAt: string;
+  downloadUrl: string;
+}
+
+// 扩展 Complaint 类型
+export interface Complaint {
+  // ... 现有字段
+  createdBy?: UserSummary;
+  workflowLogs?: WorkflowLog[];
+  attachments?: Attachment[];
+}
+```
+
+**组件接口:**
+```typescript
+// ComplaintDetailDrawer
+interface ComplaintDetailDrawerProps {
+  complaintId: string | null; // null 表示 Drawer 关闭
+  onClose: () => void;
+}
+
+// ComplaintBasicInfo
+interface ComplaintBasicInfoProps {
+  complaint: Complaint;
+}
+
+// ComplaintContent
+interface ComplaintContentProps {
+  complaint: Complaint;
+}
+
+// ComplaintWorkflowTimeline
+interface ComplaintWorkflowTimelineProps {
+  workflowLogs: WorkflowLog[];
+}
+
+// ComplaintAttachmentList
+interface ComplaintAttachmentListProps {
+  attachments: Attachment[];
+}
+```
+  </interfaces>
+
+  <tests>
+    <standards>
+**测试框架:**
+- 前端: Vitest + React Testing Library + jsdom
+- 后端: Jest + Supertest (E2E)
+- 测试覆盖率目标: > 70%
+
+**测试模式:**
+- 后端单元测试: 测试 ComplaintService.findOne 方法的数据隔离逻辑
+- 前端组件测试: 使用 React Testing Library 测试组件渲染和交互
+- E2E 测试: 测试从列表点击到详情抽屉打开的完整流程
+
+**测试工具:**
+- 前端: @testing-library/react, @testing-library/user-event, vitest
+- 后端: jest, supertest, @nestjs/testing
+    </standards>
+    <locations>
+- 前端组件测试: apps/web/src/pages/complaint/__tests__/
+- 后端 E2E 测试: apps/api/test/complaint.e2e-spec.ts
+- 子组件测试: apps/web/src/pages/complaint/components/__tests__/
+    </locations>
+    <ideas>
+**AC1 测试 - Drawer 打开与布局:**
+- TC1.1: 点击"查看"按钮后 Drawer 从右侧滑出，宽度为 720px
+- TC1.2: Drawer 标题显示投诉编号 + ComplaintStatusTag
+- TC1.3: 点击关闭按钮、Esc 键、遮罩层均可关闭 Drawer
+
+**AC2 测试 - 基础信息卡片:**
+- TC2.1: 基础信息卡片显示投诉编号、登记时间、状态、SLA 指示器
+- TC2.2: Descriptions 组件显示投诉人信息（姓名、联系方式、身份证号）
+- TC2.3: 显示投诉渠道、投诉类别
+- TC2.4: 字段为空时显示"-"占位符
+
+**AC3 测试 - 投诉内容卡片:**
+- TC3.1: 投诉内容卡片显示事发地点和投诉详情
+- TC3.2: 投诉详情保留换行和格式
+- TC3.3: 内容过长时显示滚动条（max-height: 400px）
+
+**AC4 测试 - 流转历史时间轴:**
+- TC4.1: Timeline 组件按时间倒序显示流转记录
+- TC4.2: 每个节点显示操作时间、操作人（姓名 + 单位）、操作内容
+- TC4.3: 节点颜色根据状态区分（正常/预警/超期/办结）
+- TC4.4: workflowLogs 为空时显示"暂无流转记录"
+
+**AC5 测试 - 附件列表:**
+- TC5.1: 有附件时显示附件列表卡片
+- TC5.2: 根据 fileType 分组展示（图片/音频/文档）
+- TC5.3: 图片支持缩略图和放大预览
+- TC5.4: 音频支持 HTML5 audio 播放
+- TC5.5: 文档显示文件名和下载按钮
+- TC5.6: 无附件时隐藏卡片
+
+**AC6 测试 - 加载状态与错误处理:**
+- TC6.1: API 请求中显示 Spin 或 Skeleton 加载器
+- TC6.2: API 请求失败显示 Message.error 提示
+- TC6.3: 错误发生后 Drawer 自动关闭或显示重新加载按钮
+
+**数据隔离测试:**
+- TC7.1: 分县局 A 用户访问分县局 B 的投诉返回 404
+- TC7.2: 市局用户可访问所有投诉详情
+    </ideas>
+  </tests>
+</story-context>

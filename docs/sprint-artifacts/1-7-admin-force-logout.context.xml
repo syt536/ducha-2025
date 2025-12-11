@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<story-context story-id="1-7-admin-force-logout" generated="2025-11-29">
+  <metadata>
+    <title>管理员强制下线功能</title>
+    <epic>Epic 1: 基础设施与认证</epic>
+    <status>ready-for-dev</status>
+    <dependencies>
+      <dependency story-id="1-3-jwt-authentication" status="done">JWT认证基础</dependency>
+      <dependency story-id="1-6-login-logging" status="done">AuditService, RolesGuard</dependency>
+    </dependencies>
+  </metadata>
+
+  <documentation-artifacts>
+    <artifact type="prd" path="docs/prd.md">
+      <excerpt section="FR7">
+        FR7: 管理员可以强制指定用户下线
+        - 系统管理员(SYSTEM_ADMIN)可强制下线任意用户
+        - 市局管理员(CITY_ADMIN)可强制下线任意用户
+        - 分县局管理员(DISTRICT_ADMIN)只能强制下线本单位用户
+        - 不能强制下线自己
+        - 强制下线需记录审计日志
+      </excerpt>
+    </artifact>
+
+    <artifact type="architecture" path="docs/architecture.md">
+      <excerpt section="Security-Architecture">
+        认证架构基于JWT，8小时过期时间
+        会话管理支持前端超时(30分钟)和后端强制下线
+        SessionErrorCode定义: SESSION_EXPIRED, SESSION_INVALIDATED, TOKEN_EXPIRED
+      </excerpt>
+      <excerpt section="Password-Management">
+        管理员操作范围验证:
+        - SYSTEM_ADMIN: 全系统范围
+        - CITY_ADMIN: 全系统范围
+        - DISTRICT_ADMIN: 仅限本organizationId用户
+      </excerpt>
+    </artifact>
+
+    <artifact type="epics" path="docs/epics.md">
+      <excerpt section="Story-1.7" lines="445-471">
+        验收标准:
+        AC1: 用户列表显示强制下线按钮，仅ACTIVE用户可见
+        AC2: Token黑名单机制(内存Map存储)
+        AC3: 被下线用户401响应，前端清除Token跳转登录页
+        AC4: 权限控制(SYSTEM_ADMIN/CITY_ADMIN全局，DISTRICT_ADMIN本单位)
+        AC5: 审计日志记录
+      </excerpt>
+    </artifact>
+  </documentation-artifacts>
+
+  <code-artifacts>
+    <artifact type="backend-guard" path="apps/api/src/modules/auth/guards/jwt-auth.guard.ts">
+      <description>JWT认证守卫，已预留validateSession()钩子供Story 1.7实现</description>
+      <key-patterns>
+        <pattern name="session-validation-hook">
+          validateSession()方法预留，当前返回true
+          注释中包含完整实现示例代码
+        </pattern>
+        <pattern name="error-response">
+          handleRequest()抛出UnauthorizedException携带SessionErrorCode
+        </pattern>
+      </key-patterns>
+      <modification-points>
+        <point line="63-67">注入TokenBlacklistService，实现黑名单检查</point>
+        <point line="28">传递context/token到validateSession</point>
+      </modification-points>
+    </artifact>
+
+    <artifact type="backend-interface" path="apps/api/src/modules/auth/interfaces/session.interface.ts">
+      <description>会话验证接口定义，包含SessionErrorCode常量</description>
+      <key-types>
+        <type name="SessionValidationResult">isValid, reason, message</type>
+        <type name="ISessionValidator">validateSession, invalidateSession, updateLastActivity</type>
+        <type name="SessionErrorCode">SESSION_EXPIRED, SESSION_INVALIDATED, TOKEN_EXPIRED</type>
+      </key-types>
+      <note>Story规格要求TOKEN_REVOKED，但现有代码使用SESSION_INVALIDATED。建议保持一致使用SESSION_INVALIDATED或添加TOKEN_REVOKED别名</note>
+    </artifact>
+
+    <artifact type="backend-module" path="apps/api/src/modules/auth/auth.module.ts">
+      <description>认证模块，需注册TokenBlacklistService</description>
+      <current-exports>AuthService, PasswordService</current-exports>
+      <modification-points>
+        <point>providers数组添加TokenBlacklistService</point>
+        <point>exports数组添加TokenBlacklistService</point>
+      </modification-points>
+    </artifact>
+
+    <artifact type="backend-controller" path="apps/api/src/modules/user/user.controller.ts">
+      <description>用户控制器，需添加force-logout端点</description>
+      <current-endpoints>
+        <endpoint method="POST" path="/users">创建用户</endpoint>
+        <endpoint method="GET" path="/users">用户列表</endpoint>
+        <endpoint method="GET" path="/users/meta">元数据</endpoint>
+      </current-endpoints>
+      <modification-points>
+        <point>添加 PUT /users/:id/force-logout 端点</point>
+        <point>添加 @Roles 装饰器</point>
+        <point>添加 RolesGuard</point>
+        <point>注入请求上下文获取操作人信息</point>
+      </modification-points>
+    </artifact>
+
+    <artifact type="backend-service" path="apps/api/src/modules/user/user.service.ts">
+      <description>用户服务，需实现forceLogout方法</description>
+      <current-dependencies>PrismaService, PasswordService</current-dependencies>
+      <modification-points>
+        <point>注入TokenBlacklistService</point>
+        <point>注入AuditService</point>
+        <point>实现forceLogout(adminContext, targetUserId)方法</point>
+        <point>实现validateAdminScope()权限范围校验</point>
+      </modification-points>
+    </artifact>
+
+    <artifact type="backend-guard" path="apps/api/src/modules/auth/guards/roles.guard.ts">
+      <description>角色守卫，检查用户是否具有所需角色</description>
+      <usage>@UseGuards(JwtAuthGuard, RolesGuard) 配合 @Roles(Role.XXX)</usage>
+    </artifact>
+
+    <artifact type="backend-decorator" path="apps/api/src/modules/auth/decorators/roles.decorator.ts">
+      <description>角色装饰器</description>
+      <usage>@Roles(Role.SYSTEM_ADMIN, Role.CITY_ADMIN, Role.DISTRICT_ADMIN)</usage>
+    </artifact>
+
+    <artifact type="backend-service" path="apps/api/src/modules/audit/audit.service.ts">
+      <description>审计服务，已实现log()方法</description>
+      <method-signature>async log(entry: CreateAuditLogDto): Promise&lt;void&gt;</method-signature>
+      <dto-fields>action, resourceType, resourceId, userId, ipAddress, userAgent, details</dto-fields>
+      <usage-pattern>
+        await this.auditService.log({
+          action: 'FORCE_LOGOUT',
+          resourceType: 'USER',
+          resourceId: targetUserId,
+          userId: adminUserId,
+          ipAddress: req.ip,
+          details: { targetUsername, reason: '管理员强制下线' }
+        });
+      </usage-pattern>
+    </artifact>
+
+    <artifact type="frontend-page" path="apps/web/src/pages/system/UserManagementPage.tsx">
+      <description>用户管理页面，需添加强制下线按钮</description>
+      <current-features>用户列表Table, 新建用户Modal</current-features>
+      <modification-points>
+        <point line="157">操作列添加强制下线按钮(仅ACTIVE用户显示)</point>
+        <point>添加确认对话框Modal.confirm</point>
+        <point>调用forceLogout API后刷新列表</point>
+      </modification-points>
+      <ui-pattern>
+        使用Ant Design Button + Modal.confirm + message.success
+        按钮条件渲染: status === 'ACTIVE' &amp;&amp; user.id !== currentUser.id
+      </ui-pattern>
+    </artifact>
+
+    <artifact type="frontend-service" path="apps/web/src/services/user.ts">
+      <description>用户API服务，需添加forceLogout方法</description>
+      <current-methods>createUser, fetchUsers, fetchUserMeta</current-methods>
+      <modification-points>
+        <point>添加 forceLogout(userId: string): Promise&lt;void&gt;</point>
+      </modification-points>
+      <implementation>
+        export const forceLogout = async (userId: string): Promise&lt;void&gt; =&gt; {
+          await apiClient.put(`/users/${userId}/force-logout`);
+        };
+      </implementation>
+    </artifact>
+
+    <artifact type="frontend-http" path="apps/web/src/services/http.ts">
+      <description>HTTP客户端，已有401处理逻辑</description>
+      <current-behavior>
+        检查 error.response.data.code === 'SESSION_INVALIDATED'
+        清除Token并跳转登录页，附带reason=invalidated参数
+      </current-behavior>
+      <modification-points>
+        <point line="42">添加TOKEN_REVOKED检测(如Story规格要求)</point>
+        <point line="50">显示特定提示信息"您已被管理员强制下线"</point>
+      </modification-points>
+      <note>当前检测SESSION_INVALIDATED，Story规格要求TOKEN_REVOKED。需统一错误码</note>
+    </artifact>
+  </code-artifacts>
+
+  <dependency-manifest>
+    <backend-dependencies>
+      <dependency name="@nestjs/common" usage="Injectable, Guards, Decorators"/>
+      <dependency name="@nestjs/passport" usage="AuthGuard"/>
+      <dependency name="@prisma/client" usage="Database operations"/>
+      <dependency name="@minyisuqiu/shared" usage="Role enum, TenantContext"/>
+      <dependency name="class-validator" usage="DTO validation"/>
+    </backend-dependencies>
+
+    <frontend-dependencies>
+      <dependency name="antd" usage="Button, Modal, Table, message"/>
+      <dependency name="axios" usage="HTTP client"/>
+      <dependency name="zustand" usage="Auth store"/>
+    </frontend-dependencies>
+
+    <shared-types>
+      <type name="Role" path="packages/shared/src/types/prisma-enums.ts">
+        SYSTEM_ADMIN, CITY_ADMIN, CITY_OPERATOR, DISTRICT_ADMIN, DISTRICT_OPERATOR, TRANSFER_OPERATOR
+      </type>
+      <type name="UserStatus" path="packages/shared/src/types/prisma-enums.ts">
+        ACTIVE, DISABLED
+      </type>
+      <type name="TenantContext" path="packages/shared/src/types/tenant.ts">
+        userId, organizationId, organizationType, roles
+      </type>
+    </shared-types>
+  </dependency-manifest>
+
+  <constraints-and-patterns>
+    <constraint type="file-size">TypeScript文件不超过200行</constraint>
+    <constraint type="folder-files">每个文件夹不超过8个文件</constraint>
+    <constraint type="code-style">遵循现有代码风格和命名约定</constraint>
+
+    <pattern name="guard-stacking">
+      @UseGuards(JwtAuthGuard, RolesGuard)
+      @Roles(Role.SYSTEM_ADMIN, Role.CITY_ADMIN)
+    </pattern>
+
+    <pattern name="response-format">
+      成功: { success: true, data?: T, message?: string }
+      错误: { success: false, code: string, message: string }
+    </pattern>
+
+    <pattern name="audit-logging">
+      使用try-catch包裹，日志失败不影响主流程
+      action命名: 动词_名词 (如 FORCE_LOGOUT, LOGIN_SUCCESS)
+    </pattern>
+
+    <pattern name="error-code-decision">
+      选项A: 使用现有SESSION_INVALIDATED (前端已支持)
+      选项B: 添加TOKEN_REVOKED (按Story规格)
+      建议: 使用SESSION_INVALIDATED保持一致性，前端已处理此code
+    </pattern>
+
+    <pattern name="token-blacklist">
+      实现方案: 内存Map存储
+      数据结构: Map&lt;token/signature, { userId, revokedAt, expiresAt }&gt;
+      清理策略: Token过期后自动移除
+      扩展考虑: 未来可迁移到Redis支持多实例
+    </pattern>
+
+    <pattern name="scope-validation">
+      SYSTEM_ADMIN/CITY_ADMIN: 可操作任意用户
+      DISTRICT_ADMIN: 仅可操作user.organizationId === admin.organizationId的用户
+      自我保护: 不能强制下线自己
+    </pattern>
+  </constraints-and-patterns>
+
+  <test-ideas>
+    <test-category name="token-blacklist-service">
+      <test>add() - Token成功加入黑名单</test>
+      <test>isBlacklisted() - 已加入的Token返回true</test>
+      <test>isBlacklisted() - 未加入的Token返回false</test>
+      <test>自动清理 - 过期Token被移除</test>
+    </test-category>
+
+    <test-category name="jwt-auth-guard">
+      <test>黑名单Token返回401 + SESSION_INVALIDATED</test>
+      <test>正常Token通过验证</test>
+    </test-category>
+
+    <test-category name="force-logout-api">
+      <test>SYSTEM_ADMIN可强制下线任意用户</test>
+      <test>CITY_ADMIN可强制下线任意用户</test>
+      <test>DISTRICT_ADMIN只能下线本单位用户</test>
+      <test>DISTRICT_ADMIN跨单位下线返回403</test>
+      <test>不能强制下线自己，返回400</test>
+      <test>普通用户无权限，返回403</test>
+      <test>审计日志正确记录</test>
+    </test-category>
+
+    <test-category name="frontend">
+      <test>ACTIVE用户显示强制下线按钮</test>
+      <test>DISABLED用户不显示按钮</test>
+      <test>当前登录用户不显示自己的下线按钮</test>
+      <test>点击按钮弹出确认对话框</test>
+      <test>确认后调用API并刷新列表</test>
+      <test>被强制下线后跳转登录页显示提示</test>
+    </test-category>
+  </test-ideas>
+
+  <new-files-to-create>
+    <file path="apps/api/src/modules/auth/token-blacklist.service.ts">
+      Token黑名单服务，实现add/isBlacklisted/cleanup
+    </file>
+    <file path="apps/api/src/modules/auth/token-blacklist.service.spec.ts">
+      黑名单服务单元测试
+    </file>
+  </new-files-to-create>
+
+  <files-to-modify>
+    <file path="apps/api/src/modules/auth/auth.module.ts">注册TokenBlacklistService</file>
+    <file path="apps/api/src/modules/auth/guards/jwt-auth.guard.ts">添加黑名单检查</file>
+    <file path="apps/api/src/modules/user/user.controller.ts">添加force-logout端点</file>
+    <file path="apps/api/src/modules/user/user.service.ts">实现forceLogout逻辑</file>
+    <file path="apps/web/src/pages/system/UserManagementPage.tsx">添加强制下线按钮</file>
+    <file path="apps/web/src/services/user.ts">添加forceLogout API</file>
+    <file path="apps/web/src/services/http.ts">可选：增强错误码处理</file>
+  </files-to-modify>
+</story-context>

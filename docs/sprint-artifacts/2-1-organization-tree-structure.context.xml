@@ -1,0 +1,294 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>2.1</storyId>
+    <title>组织架构数据模型与树形结构</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-01</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/2-1-organization-tree-structure.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统管理员</asA>
+    <iWant>创建和管理多层级组织架构(市局→分县局/交警/支队/移交部门)</iWant>
+    <soThat>反映真实的公安组织结构</soThat>
+    <tasks>
+      <task id="1" title="Organization 后端模块" ac="1-5">
+        <subtask id="1.1">创建 Organization Prisma Schema (Organization模型: id, name, code, type, parentId, status, sortOrder; OrganizationType枚举; OrganizationStatus枚举; 自关联关系)</subtask>
+        <subtask id="1.2">创建 Organization NestJS 模块 (module, controller, service, DTOs)</subtask>
+        <subtask id="1.3">实现 OrganizationService 核心方法 (findAll, findTree, findOne, create, update, hasChildren)</subtask>
+        <subtask id="1.4">实现 OrganizationController REST API (GET /api/organizations, GET /tree, GET /:id, POST, PUT, @Roles权限控制)</subtask>
+      </task>
+      <task id="2" title="Organization 前端页面" ac="1-4">
+        <subtask id="2.1">创建 OrganizationManagement 页面组件 (路由: /system/organizations, 布局: 左树形+右详情)</subtask>
+        <subtask id="2.2">实现 OrgTree 组件 (Ant Design Tree, 展开/折叠, 不同图标, 颜色区分)</subtask>
+        <subtask id="2.3">实现 OrganizationForm 组件 (Modal表单, 创建/编辑复用)</subtask>
+        <subtask id="2.4">实现 organizationService API 调用 (services/organization.ts)</subtask>
+        <subtask id="2.5">实现 useOrganizationStore 状态管理 (stores/organizationStore.ts, 缓存树数据)</subtask>
+      </task>
+      <task id="3" title="数据库迁移与种子数据" ac="1,4">
+        <subtask id="3.1">生成 Prisma 迁移 (pnpm prisma migrate dev --name add_organizations)</subtask>
+        <subtask id="3.2">创建种子数据脚本 (市局根节点, 12个分县局, 移交部门)</subtask>
+      </task>
+      <task id="4" title="测试" ac="1-5">
+        <subtask id="4.1">后端单元测试 (organization.service.spec.ts, 树形结构/code生成/子部门检查)</subtask>
+        <subtask id="4.2">后端集成测试 (organization.e2e-spec.ts, CRUD流程/权限控制)</subtask>
+        <subtask id="4.3">前端组件测试 (OrgTree.test.tsx, OrganizationForm.test.tsx)</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" title="组织树形结构展示">
+      Given 系统管理员登录系统
+      When 进入"组织管理"页面
+      Then 显示组织树形结构,市局为根节点
+      And 支持展开/折叠子节点
+      And 显示每个单位的名称、类型、状态
+    </criterion>
+    <criterion id="AC2" title="创建部门功能">
+      Given 系统管理员点击"新建部门"按钮
+      When 填写部门名称、类型(分县局/交警/支队/移交部门)、上级部门
+      Then 创建成功并显示在组织树中
+      And 自动生成部门编码(code)
+    </criterion>
+    <criterion id="AC3" title="编辑部门功能">
+      Given 系统管理员选中某个部门
+      When 点击"编辑"按钮并修改部门名称
+      Then 修改成功并在树形结构中更新显示
+    </criterion>
+    <criterion id="AC4" title="组织类型支持">
+      Given 系统支持组织类型: CITY(市局), DISTRICT(分县局), TRAFFIC(交警), SPECIAL_UNIT(警种支队), TRANSFER(移交部门)
+      When 创建部门时选择类型
+      Then 系统正确保存并以不同图标区分显示
+    </criterion>
+    <criterion id="AC5" title="数据完整性约束">
+      Given 组织架构数据自关联(parentId → id)
+      When 删除/停用部门时存在子部门
+      Then 系统阻止操作并提示"请先处理子部门"
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/prd.md</path>
+        <title>Product Requirements Document</title>
+        <section>2. 组织架构与权限管理 (FR8-FR18)</section>
+        <snippet>FR8: 系统支持多层级组织架构(市局→分县局/交警/警种支队/移交部门); FR9: 系统管理员可以创建新的部门单位; FR10: 修改部门信息(名称、层级关系); FR11: 停用部门(历史数据保留); FR15: 支持RBAC，包含6种角色(系统管理员、市局管理员/操作员、分县局管理员/经办人、移交部门经办人); FR17: 分县局用户仅能查看本单位数据; FR18: 市局用户可查看全局数据</snippet>
+      </doc>
+      <doc>
+        <path>docs/prd.md</path>
+        <title>Product Requirements Document</title>
+        <section>账号与权限管理模块 - 组织架构</section>
+        <snippet>组织架构: 市局(民意感知中心) → 分县局(海城、台安、岫岩、铁东、铁西、立山、千山、高新、经开、鞍钢) / 交警单位(交管局) / 警种支队 / 移交部门(督察、法制、纪检)。支持创建新部门、部门重命名、调整层级、停用部门。账号类型: 市局管理员(全量功能)、市局普通用户(日常操作)、分县局账号(本单位范围)、移交部门账号(移交业务)</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture.md</path>
+        <title>System Architecture</title>
+        <section>Data Architecture - Organization Model</section>
+        <snippet>Organization表结构: id(uuid), name, code(唯一), type(OrganizationType枚举), parentId(自关联), policeCount(警力人数), status, createdAt, updatedAt。OrganizationType枚举: CITY(市局), DISTRICT(分县局), TRAFFIC(交警), SPECIAL_UNIT(警种支队), TRANSFER(移交部门)。自关联关系: parent(Organization), children(Organization[])用于构建树形结构</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture.md</path>
+        <title>System Architecture</title>
+        <section>Multi-Tenant Data Isolation - 租户模型</section>
+        <snippet>数据隔离策略: 市局(主租户)查看全局数据，分县局(子租户)仅查看本单位相关投诉数据。技术实现: 数据库层面所有表包含organizationId字段，应用层查询自动添加租户过滤条件，严格校验防止越权访问。TenantContext包含: userId, organizationId, organizationType, roles</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics.md</path>
+        <title>Epic Breakdown</title>
+        <section>Epic 2 - Story 2.1 验收标准</section>
+        <snippet>AC1: 显示组织树形结构，市局为根节点，支持展开/折叠，显示名称/类型/状态; AC2: 创建部门功能，填写名称/类型/上级部门，自动生成code; AC3: 编辑部门名称; AC4: 支持5种组织类型(CITY/DISTRICT/TRAFFIC/SPECIAL_UNIT/TRANSFER)，不同图标区分; AC5: 数据完整性约束，删除/停用有子部门时阻止操作</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics.md</path>
+        <title>Epic Breakdown</title>
+        <section>Story 2.1 Dev Notes - Code自动生成规则</section>
+        <snippet>市局: AS001(鞍山首字母+序号); 分县局: AS001-TD01(市局code+区县简码+序号)，例如铁东区→AS001-TD01，铁西区→AS001-TX01。树形结构构建: 递归过滤parentId相同的节点，按sortOrder排序。前端图标映射: CITY→BankOutlined, DISTRICT→HomeOutlined, TRAFFIC→CarOutlined, SPECIAL_UNIT→TeamOutlined, TRANSFER→SwapOutlined</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>database schema</kind>
+        <symbol>Organization model</symbol>
+        <lines>38-57</lines>
+        <reason>Organization表已定义，包含id, name, code, type, parentId, policeCount, status等字段。自关联关系parent/children已配置，需基于此实现CRUD和树形结构构建</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>enum</kind>
+        <symbol>OrganizationType</symbol>
+        <lines>200-206</lines>
+        <reason>组织类型枚举已定义: CITY, DISTRICT, TRAFFIC, SPECIAL_UNIT, TRANSFER。前端图标映射需对应这些类型</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>enum</kind>
+        <symbol>OrgStatus</symbol>
+        <lines>256-259</lines>
+        <reason>组织状态枚举: ACTIVE, DISABLED。用于软删除和禁用部门功能</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/auth.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>AuthController</symbol>
+        <lines>1-67</lines>
+        <reason>已有NestJS Controller模式参考: 使用@Controller装饰器，统一返回格式{success, data/message}，集成JwtAuthGuard。OrganizationController应遵循相同模式</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/guards/jwt-auth.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>JwtAuthGuard</symbol>
+        <lines>-</lines>
+        <reason>已实现JWT认证守卫。OrganizationController需用@UseGuards(JwtAuthGuard)保护所有端点，并结合@Roles装饰器实现权限控制</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/decorators/roles.decorator.ts</path>
+        <kind>decorator</kind>
+        <symbol>@Roles</symbol>
+        <lines>-</lines>
+        <reason>角色装饰器已存在。组织管理API需@Roles(Role.SYSTEM_ADMIN)限制仅系统管理员可操作</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <node>
+        <package>@nestjs/common</package>
+        <version>^11.0.0</version>
+        <usage>Controller, Service装饰器, HTTP状态码, DTO验证</usage>
+      </node>
+      <node>
+        <package>@prisma/client</package>
+        <version>^7.0.0</version>
+        <usage>数据库ORM, Organization模型, 类型安全查询</usage>
+      </node>
+      <node>
+        <package>class-validator</package>
+        <version>^0.14.0</version>
+        <usage>DTO字段验证装饰器(@IsString, @IsEnum, @IsOptional等)</usage>
+      </node>
+      <node>
+        <package>class-transformer</package>
+        <version>^0.5.0</version>
+        <usage>DTO数据转换</usage>
+      </node>
+      <react>
+        <package>antd</package>
+        <version>^6.0.0</version>
+        <usage>Tree组件(树形结构), Modal(表单弹窗), Form(表单验证), Button, Input等</usage>
+      </react>
+      <react>
+        <package>@ant-design/icons</package>
+        <version>^6.0.0</version>
+        <usage>BankOutlined, HomeOutlined, CarOutlined, TeamOutlined, SwapOutlined等组织类型图标</usage>
+      </react>
+      <react>
+        <package>zustand</package>
+        <version>^5.0.0</version>
+        <usage>useOrganizationStore状态管理, 缓存组织树数据</usage>
+      </react>
+      <react>
+        <package>axios</package>
+        <version>^1.0.0</version>
+        <usage>API HTTP客户端, organizationService封装</usage>
+      </react>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>NestJS模块结构: 每个模块包含module.ts, controller.ts, service.ts, dto/, vo/。文件路径: apps/api/src/modules/organization/</constraint>
+    <constraint>数据库约束: code字段全局唯一(@unique), parentId自关联可为空(根节点), status字段默认ACTIVE用于软删除</constraint>
+    <constraint>权限约束: 所有组织管理API需@Roles(Role.SYSTEM_ADMIN)装饰器, 仅系统管理员可创建/编辑/停用部门</constraint>
+    <constraint>命名规范: 数据库字段snake_case(parent_id), Prisma模型camelCase(parentId), TypeScript接口PascalCase(CreateOrganizationDto)</constraint>
+    <constraint>文件大小限制: TypeScript文件不超过200行。如超过需拆分为多个文件(如organization.service.ts可拆分为organization.service.ts + organization-tree.service.ts)</constraint>
+    <constraint>前端路由: 组织管理页面路由为/system/organizations, 需在侧边栏"系统管理"菜单下添加</constraint>
+    <constraint>响应格式: 所有API统一返回{success: boolean, data?: T, message?: string}格式, 错误返回{success: false, code: string, message: string}</constraint>
+    <constraint>Code生成规则: 市局AS001(鞍山+序号), 分县局AS001-TD01(市局code+区县简码+序号)。需实现自动生成逻辑避免手工输入</constraint>
+  </constraints>
+
+  <interfaces>
+    <api>
+      <name>GET /api/organizations</name>
+      <kind>REST endpoint</kind>
+      <signature>GET /api/organizations → {success: true, data: Organization[]}</signature>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+      <description>获取所有组织列表(扁平), 按sortOrder排序。分县局用户受数据隔离限制仅返回本单位</description>
+    </api>
+    <api>
+      <name>GET /api/organizations/tree</name>
+      <kind>REST endpoint</kind>
+      <signature>GET /api/organizations/tree → {success: true, data: TreeNode[]}</signature>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+      <description>获取组织树形结构, 市局为根节点, 递归构建children。TreeNode包含id, name, code, type, status, children[]</description>
+    </api>
+    <api>
+      <name>POST /api/organizations</name>
+      <kind>REST endpoint</kind>
+      <signature>POST /api/organizations Body: CreateOrganizationDto → {success: true, data: Organization}</signature>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+      <description>创建组织, 需@Roles(SYSTEM_ADMIN)权限。自动生成code字段, 校验parentId存在性</description>
+    </api>
+    <api>
+      <name>PUT /api/organizations/:id</name>
+      <kind>REST endpoint</kind>
+      <signature>PUT /api/organizations/:id Body: UpdateOrganizationDto → {success: true, data: Organization}</signature>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+      <description>更新组织信息, 需@Roles(SYSTEM_ADMIN)权限。可修改name, parentId, policeCount, status。不可修改code和type</description>
+    </api>
+    <function>
+      <name>buildTree</name>
+      <kind>service method</kind>
+      <signature>buildTree(orgs: Organization[], parentId: string | null): TreeNode[]</signature>
+      <path>apps/api/src/modules/organization/organization.service.ts</path>
+      <description>递归构建树形结构: 过滤parentId相同的节点, 对每个节点递归调用buildTree构建children, 按sortOrder排序</description>
+    </function>
+    <function>
+      <name>generateCode</name>
+      <kind>service method</kind>
+      <signature>generateCode(type: OrganizationType, parentCode?: string): Promise&lt;string&gt;</signature>
+      <path>apps/api/src/modules/organization/organization.service.ts</path>
+      <description>自动生成组织编码: 市局AS001, 分县局AS001-TD01(父code+区县简码+序号)。查询同级最大序号+1</description>
+    </function>
+  </interfaces>
+  <tests>
+    <standards>
+      后端测试: Jest + NestJS Testing Module。使用mock对象模拟Prisma client和外部服务。
+      遵循AAA模式(Arrange-Act-Assert)。测试文件与源文件同目录，命名*.spec.ts。
+      前端测试: Jest + React Testing Library。测试用户交互行为而非实现细节。
+      测试文件命名*.test.tsx，放置在组件同目录或__tests__子目录。
+      集成测试/E2E: Supertest + Jest，测试完整API流程。文件位于apps/api/test/目录。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/organization/**/*.spec.ts</location>
+      <location>apps/api/test/organization.e2e-spec.ts</location>
+      <location>apps/web/src/pages/system/organizations/**/*.test.tsx</location>
+      <location>apps/web/src/components/business/OrgTree.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea ac="AC1">
+        测试findTree返回正确的树形结构: 给定扁平组织列表，验证buildTree递归构建正确的父子关系;
+        测试前端Tree组件渲染: 验证市局为根节点，支持展开/折叠，显示名称/类型/状态
+      </idea>
+      <idea ac="AC2">
+        测试create方法: 验证传入name/type/parentId后正确创建记录;
+        测试generateCode: 市局生成AS001格式，分县局生成AS001-TD01格式;
+        测试前端表单提交: 验证字段验证、提交成功后刷新树
+      </idea>
+      <idea ac="AC3">
+        测试update方法: 验证修改name后数据库更新正确;
+        测试前端编辑模式: 验证Modal打开时回填数据，提交后树形结构更新
+      </idea>
+      <idea ac="AC4">
+        测试OrganizationType枚举映射: 验证5种类型都能正确保存;
+        测试前端图标映射: 验证CITY→BankOutlined, DISTRICT→HomeOutlined等对应关系
+      </idea>
+      <idea ac="AC5">
+        测试hasChildren方法: 给定有子部门的parentId返回true;
+        测试停用/删除拦截: 当hasChildren为true时抛出BadRequestException;
+        测试前端提示: 验证操作被阻止时显示"请先处理子部门"提示
+      </idea>
+    </ideas>
+  </tests>
+</story-context>

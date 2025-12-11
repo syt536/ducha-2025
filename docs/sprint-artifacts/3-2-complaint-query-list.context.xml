@@ -1,0 +1,304 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>3</epicId>
+    <storyId>2</storyId>
+    <title>投诉查询与列表展示</title>
+    <status>done</status>
+    <generatedAt>2025-12-03</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/3-2-complaint-query-list.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局或分县局用户</asA>
+    <iWant>按多种条件查询投诉件并查看列表展示</iWant>
+    <soThat>快速找到需要处理的投诉并了解其状态和剩余工作日</soThat>
+    <tasks>
+### Task 1: 设计并实现投诉查询 API（AC: 1, 2, 3, 4）
+- [x] 1.1 在 `apps/api/src/modules/complaint/dto/` 创建 `query-complaint.dto.ts`，定义分页、筛选、排序参数
+- [x] 1.2 在 `complaint.controller.ts` 添加 `@Get()` 端点，绑定 `JwtAuthGuard`
+- [x] 1.3 在 `complaint.service.ts` 实现 `findAll(query, user)` 方法，集成数据隔离和分页
+- [x] 1.4 为 `complaints` 表添加数据库索引以优化查询性能
+- [x] 1.5 更新单元测试和 E2E 测试，覆盖分页、筛选、租户隔离场景
+
+### Task 2: 前端服务与状态管理扩展（AC: 1, 2, 4）
+- [x] 2.1 在 `apps/web/src/services/complaint.ts` 扩展 `getComplaints(params)` 方法
+- [x] 2.2 在 `packages/shared/src/types/complaint.ts` 定义查询和分页响应类型
+- [x] 2.3 在 `apps/web/src/stores/complaint.store.ts` 扩展列表、分页、筛选状态管理
+
+### Task 3: 投诉列表页面 UI 实现（AC: 1, 2, 4）
+- [x] 3.1 创建/更新 `ComplaintListPage.tsx`，实现列表布局
+- [x] 3.2 拆分子组件：ComplaintFilterPanel, ComplaintTable, ComplaintSearchBar
+- [x] 3.3 实现列配置功能（显示/隐藏列）
+
+### Task 4: 业务组件实现（AC: 1）
+- [x] 4.1 创建 `ComplaintStatusTag.tsx`，根据状态渲染不同颜色 Tag
+- [x] 4.2 创建 `SLAIndicator.tsx`，显示剩余工作日指示器
+- [x] 4.3 在 `packages/shared/src/utils/` 创建 `sla-utils.ts`，实现工作日计算
+
+### Task 5: 数据隔离与权限集成（AC: 3）
+- [x] 5.1 在 `ComplaintListPage.tsx` 中读取当前用户角色
+- [x] 5.2 根据角色动态控制 UI（市局 vs 分县局）
+- [x] 5.3 验证后端 TenantInterceptor 正常工作
+
+### Task 6: URL 状态同步与浏览器历史支持（AC: 2）
+- [x] 6.1 使用 `useSearchParams` hook 将筛选条件同步到 URL
+- [x] 6.2 页面初始化时从 URL 读取筛选条件
+- [x] 6.3 筛选条件变更时更新 URL
+- [x] 6.4 测试浏览器前进/后退按钮功能
+
+### Task 7: 性能优化与用户体验增强（AC: 4）
+- [x] 7.1 实现关键词搜索防抖（300ms）
+- [x] 7.2 表格加载时显示 Skeleton 或 Spin 加载器
+- [x] 7.3 实现列宽拖动功能
+- [x] 7.4 实现当前筛选条件 Tag 展示区
+
+### Task 8: 单元测试与集成测试（AC: 1, 2, 4）
+- [x] 8.1 为 `ComplaintListPage.tsx` 编写 RTL 测试
+- [x] 8.2 为 `ComplaintStatusTag` 和 `SLAIndicator` 编写单元测试
+- [x] 8.3 更新 E2E 测试，验证完整查询列表流程
+</tasks>
+  </story>
+
+  <acceptanceCriteria>
+1. **AC1: 投诉列表表格呈现与默认排序（FR25-FR27，Story 3.2）**
+   - 显示投诉列表表格，包含投诉编号、投诉人姓名、内容摘要、状态、责任单位、剩余工作日、登记时间、操作列
+   - 列表默认按登记时间倒序排列
+   - 支持分页（默认每页 20 条，提供 10/20/50/100 切换选项）
+   - 空状态显示"暂无投诉数据"提示
+
+2. **AC2: 高级筛选功能与条件组合（FR25-FR27，Story 3.2）**
+   - 筛选表单包含：时间范围、单位选择、类别多选、状态多选、关键词搜索
+   - 支持查询、重置按钮
+   - 筛选条件以 Query Params 形式体现在 URL，支持浏览器前进/后退
+
+3. **AC3: 数据隔离与权限控制（FR17，Story 2.6 集成）**
+   - 分县局用户仅看本单位相关投诉（后端 TenantInterceptor 自动注入过滤）
+   - 市局用户看全局所有投诉
+   - 前端根据角色控制单位筛选字段显示
+
+4. **AC4: 列表交互与响应性能（NFR-P1，Story 3.2）**
+   - 列表查询响应时间 < 1 秒（90% 请求）
+   - 表格支持列宽拖动调整、列显示/隐藏配置
+   - 点击表头可进行排序
+   - 列表加载时显示 Skeleton 或 Spin 加载动画
+   - 当前筛选条件显示在列表上方（Tag 形式，可点击 X 快速移除）
+</acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/epics/epic-3-投诉登记与受理.md</path>
+        <title>Epic 3: 投诉登记与受理</title>
+        <section>Story 3.2: 投诉查询与列表展示</section>
+        <snippet>用户故事定义、验收标准、技术细节(使用TenantInterceptor自动添加数据过滤条件、Prisma where条件组合查询、分页默认每页20条)</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-3.md</path>
+        <title>Epic Technical Specification: 投诉登记与受理</title>
+        <section>AC-3.2: 投诉查询与列表</section>
+        <snippet>详细API设计(GET /api/v1/complaints)、QueryComplaintDto定义、数据隔离流程、性能要求(响应时间&lt;1秒)、数据库索引策略(复合索引 idx_org_status_time)</snippet>
+      </doc>
+      <doc>
+        <path>docs/prd/functional-requirements功能需求.md</path>
+        <title>Functional Requirements</title>
+        <section>FR25-FR27: 投诉登记与查询</section>
+        <snippet>FR25: 市局用户可查询已登记投诉(按时间、单位、类别、状态、关键词筛选); FR26: 查看投诉详细信息; FR27: 查看完整流转历史</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>Data Architecture</title>
+        <section>核心数据模型 - Complaint表</section>
+        <snippet>Complaint表结构定义(complaintNo, channel, category, status, complainantName, content等字段)、索引策略(status, assignedOrgId, createdAt)、关联关系(User, Organization, WorkflowLog)</snippet>
+      </doc>
+      <doc>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design Specification</title>
+        <section>Ant Design 5.x设计系统</section>
+        <snippet>Table组件用于投诉列表、Card组件统计卡片、Tag/Badge组件状态标识、状态颜色系统(绿色正常、黄色预警、红色超期)、列表交互(列宽拖动、列显示/隐藏配置)</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>ComplaintController</symbol>
+        <lines>1-29</lines>
+        <reason>现有投诉控制器,需扩展GET端点实现查询列表API。已实现POST端点和角色守卫集成。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+        <kind>service</kind>
+        <symbol>ComplaintService.findAll()</symbol>
+        <lines>137-180</lines>
+        <reason>已实现基础查询列表方法,集成DataScopeService数据隔离。需扩展支持更多筛选条件(keyword, startDate, endDate, organizationId)。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/services/data-scope.service.ts</path>
+        <kind>service</kind>
+        <symbol>DataScopeService.buildWhereClause()</symbol>
+        <lines>N/A</lines>
+        <reason>数据隔离服务(Story 2.6已实现),自动构建带organizationId过滤的WHERE子句。投诉查询必须通过此服务。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/services/complaint.ts</path>
+        <kind>service</kind>
+        <symbol>fetchComplaints()</symbol>
+        <lines>17-24</lines>
+        <reason>前端API调用服务,已实现fetchComplaints()方法,需确保传递所有新增的查询参数。</reason>
+      </artifact>
+      <artifact>
+        <path>packages/shared/src/types/complaint.ts</path>
+        <kind>type-definition</kind>
+        <symbol>ComplaintQueryParams, ComplaintListResponse</symbol>
+        <lines>35-49</lines>
+        <reason>共享类型定义,需扩展ComplaintQueryParams支持新筛选字段(keyword, startDate, endDate, organizationId, sortBy, sortOrder)。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/guards/jwt-auth.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>JwtAuthGuard</symbol>
+        <lines>N/A</lines>
+        <reason>JWT认证守卫(Epic 1已实现),所有投诉API端点必须绑定此守卫。</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1">NestJS核心框架</package>
+        <package name="@nestjs/jwt" version="^11.0.0">JWT认证</package>
+        <package name="@prisma/client" version="^7.0.1">ORM数据库访问</package>
+        <package name="class-validator" version="^0.14.3">DTO验证</package>
+        <package name="class-transformer" version="^0.5.1">类型转换</package>
+      </backend>
+      <frontend>
+        <package name="react" version="^19.2.0">UI框架</package>
+        <package name="antd" version="^6.0.0">UI组件库</package>
+        <package name="@ant-design/icons" version="^6.1.0">图标库</package>
+        <package name="@ant-design/charts" version="^2.6.6">图表库(用于统计报表)</package>
+        <package name="axios" version="^1.13.2">HTTP客户端</package>
+        <package name="zustand" version="^5.0.8">状态管理</package>
+        <package name="react-router-dom" version="^7.0.2">路由</package>
+        <package name="dayjs" version="^1.11.19">日期处理</package>
+      </frontend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    - **数据隔离强制执行**: 所有投诉查询MUST调用DataScopeService.buildWhereClause(),不得绕过数据隔离机制
+    - **Controller层模式**: 使用JwtAuthGuard和RolesGuard双重守卫,从@CurrentTenant()装饰器获取租户上下文
+    - **Service层职责**: ComplaintService负责业务逻辑,数据隔离逻辑委托给DataScopeService
+    - **DTO验证**: 所有查询参数使用class-validator装饰器(@IsOptional, @Type, @IsEnum等),确保类型安全
+    - **索引依赖**: 查询性能依赖Prisma schema中的索引定义,特别是复合索引(organizationId, status, createdAt)
+    - **分页默认值**: page默认1, pageSize默认20,最大pageSize不超过100
+    - **排序默认**: 默认按createdAt倒序(最新投诉在前)
+    - **前端URL同步**: 筛选条件必须与URL Query Params同步,使用React Router的useSearchParams hook
+    - **组件文件大小**: 遵循架构原则,单文件不超过200行代码,复杂组件拆分为子组件
+    - **状态管理模式**: Zustand store统一管理列表数据、分页、筛选条件,避免组件内部状态碎片化
+  </constraints>
+
+  <interfaces>
+    <api>
+      <name>GET /api/v1/complaints</name>
+      <kind>REST endpoint</kind>
+      <signature>GET /api/v1/complaints?page=1&amp;pageSize=20&amp;status=REGISTERED&amp;category=TRAFFIC&amp;keyword=test&amp;startDate=2025-01-01&amp;endDate=2025-12-31&amp;organizationId=uuid&amp;sortBy=createdAt&amp;sortOrder=desc</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts (需新增)</path>
+      <description>查询投诉列表API,支持分页、筛选、排序。需绑定JwtAuthGuard,使用QueryComplaintDto验证参数。</description>
+    </api>
+    <dto>
+      <name>QueryComplaintDto</name>
+      <kind>DTO</kind>
+      <signature>
+class QueryComplaintDto {
+  @IsOptional() @IsInt() @Type(() => Number) page?: number;
+  @IsOptional() @IsInt() @Type(() => Number) pageSize?: number;
+  @IsOptional() @IsEnum(ComplaintStatus) status?: ComplaintStatus;
+  @IsOptional() @IsEnum(Channel) channel?: Channel;
+  @IsOptional() @IsEnum(Category) category?: Category;
+  @IsOptional() @IsString() keyword?: string;
+  @IsOptional() @IsDateString() startDate?: string;
+  @IsOptional() @IsDateString() endDate?: string;
+  @IsOptional() @IsString() organizationId?: string;
+  @IsOptional() @IsString() sortBy?: string;
+  @IsOptional() @IsEnum(['asc', 'desc']) sortOrder?: 'asc' | 'desc';
+}
+      </signature>
+      <path>apps/api/src/modules/complaint/dto/query-complaint.dto.ts (需新建)</path>
+    </dto>
+    <service>
+      <name>DataScopeService.buildWhereClause()</name>
+      <kind>Service method</kind>
+      <signature>buildWhereClause&lt;T&gt;(tenant: TenantContext, baseWhere: T, orgField: string): T</signature>
+      <path>apps/api/src/common/services/data-scope.service.ts</path>
+      <description>根据用户角色自动注入organizationId过滤条件。市局用户跳过过滤,分县局用户按assignedOrgId过滤。</description>
+    </service>
+    <component>
+      <name>ComplaintStatusTag</name>
+      <kind>React Component</kind>
+      <signature>&lt;ComplaintStatusTag status={ComplaintStatus} /&gt;</signature>
+      <path>apps/web/src/components/business/ComplaintStatusTag.tsx (需新建)</path>
+      <description>根据投诉状态渲染不同颜色的Ant Design Tag组件,颜色遵循UX规范(绿/黄/红)。</description>
+    </component>
+    <component>
+      <name>SLAIndicator</name>
+      <kind>React Component</kind>
+      <signature>&lt;SLAIndicator remainingDays={number} status={ComplaintStatus} /&gt;</signature>
+      <path>apps/web/src/components/business/SLAIndicator.tsx (需新建)</path>
+      <description>显示剩余工作日指示器,颜色逻辑:&gt;2天绿色、≤2天橙色、≤0天红色、已办结灰色。</description>
+    </component>
+  </interfaces>
+  <tests>
+    <standards>
+后端测试使用Jest框架(NestJS默认),前端测试使用Vitest + React Testing Library。
+单元测试覆盖Service层业务逻辑,集成测试使用Supertest测试API端点,E2E测试验证完整用户流程。
+测试文件命名: *.spec.ts (后端单元测试), *.e2e-spec.ts (后端集成测试), *.test.tsx (前端组件测试)。
+目标覆盖率: &gt;70% for critical business logic。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/*.spec.ts - 后端单元测试</location>
+      <location>apps/api/test/*.e2e-spec.ts - 后端E2E测试</location>
+      <location>apps/web/src/**/*.test.tsx - 前端组件测试</location>
+    </locations>
+    <ideas>
+      <test for="AC1">
+        <id>TC-3.2-001</id>
+        <description>验证投诉列表正确显示所有列(编号、姓名、内容摘要、状态、责任单位、剩余工作日、登记时间、操作按钮)</description>
+        <approach>Mock API返回测试数据,渲染ComplaintListPage,使用RTL查询表格列和数据单元格</approach>
+      </test>
+      <test for="AC1">
+        <id>TC-3.2-002</id>
+        <description>验证列表默认按登记时间倒序排列</description>
+        <approach>后端单元测试ComplaintService.findAll(),验证Prisma查询包含orderBy: {createdAt: 'desc'}</approach>
+      </test>
+      <test for="AC2">
+        <id>TC-3.2-003</id>
+        <description>验证高级筛选表单包含所有字段并正确提交查询</description>
+        <approach>前端集成测试,渲染ComplaintFilterPanel,填写筛选条件,验证API调用参数正确传递</approach>
+      </test>
+      <test for="AC2">
+        <id>TC-3.2-004</id>
+        <description>验证筛选条件URL同步(Query Params与状态双向绑定)</description>
+        <approach>前端测试,通过URL初始化筛选条件,验证表单回显;更新筛选条件,验证URL更新</approach>
+      </test>
+      <test for="AC3">
+        <id>TC-3.2-005</id>
+        <description>验证分县局用户仅看到本单位投诉(数据隔离)</description>
+        <approach>E2E测试,使用分县局账号JWT,调用GET /complaints,验证返回数据全部满足assignedOrgId或transferredOrgId匹配</approach>
+      </test>
+      <test for="AC3">
+        <id>TC-3.2-006</id>
+        <description>验证市局用户看到全局所有投诉(无数据过滤)</description>
+        <approach>E2E测试,使用市局账号JWT,调用GET /complaints,验证返回所有测试投诉(包括其他单位)</approach>
+      </test>
+      <test for="AC4">
+        <id>TC-3.2-007</id>
+        <description>验证列表查询响应时间&lt;1秒(性能测试)</description>
+        <approach>负载测试,创建1万条投诉记录,执行100次并发查询,统计P90/P95响应时间</approach>
+      </test>
+      <test for="AC4">
+        <id>TC-3.2-008</id>
+        <description>验证列表加载时显示Skeleton占位符</description>
+        <approach>前端测试,Mock API延迟响应,验证loading状态下Skeleton组件渲染</approach>
+      </test>
+    </ideas>
+  </tests>
+</story-context>

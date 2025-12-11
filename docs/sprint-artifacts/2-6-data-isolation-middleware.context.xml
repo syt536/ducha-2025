@@ -1,0 +1,391 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>epic-2</epicId>
+    <storyId>2.6</storyId>
+    <title>数据隔离中间件实现</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-02</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/2-6-data-isolation-middleware.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>开发团队</asA>
+    <iWant>实现数据隔离中间件</iWant>
+    <soThat>分县局用户只能访问本单位相关数据</soThat>
+    <tasks>
+### Task 1: 实现 TenantContext 类型与装饰器 (AC: 5)
+
+- [ ] 1.1 创建 TenantContext 类型定义
+  - `packages/shared/src/types/tenant.ts`
+  - 字段: userId (string), organizationId (string), organizationType (OrganizationType), roles (UserRole[])
+  - 导出供前后端共享使用
+
+- [ ] 1.2 实现 @CurrentTenant() 参数装饰器
+  - `apps/api/src/common/decorators/current-tenant.decorator.ts`
+  - 从请求上下文中提取租户信息
+  - 使用 `createParamDecorator` 创建
+
+### Task 2: 实现 TenantInterceptor 中间件 (AC: 5)
+
+- [ ] 2.1 创建 TenantInterceptor
+  - `apps/api/src/common/interceptors/tenant.interceptor.ts`
+  - 在请求处理前从 JWT 中提取用户信息
+  - 查询用户的组织信息和角色
+  - 将 TenantContext 注入到 request 对象
+
+- [ ] 2.2 全局注册 TenantInterceptor
+  - `apps/api/src/app.module.ts`
+  - 使用 `APP_INTERCEPTOR` 提供者全局注册
+  - 确保在 JwtAuthGuard 之后执行
+
+### Task 3: 实现 DataScopeGuard 守卫 (AC: 6)
+
+- [ ] 3.1 创建 DataScopeGuard
+  - `apps/api/src/common/guards/data-scope.guard.ts`
+  - 根据用户角色判断是否需要数据隔离
+  - 市局/系统管理员角色: 允许全局访问
+  - 分县局角色: 记录需要按 assignedOrgId 过滤
+  - 移交部门角色: 记录需要按 transferredOrgId 过滤
+
+- [ ] 3.2 创建 @DataScope() 装饰器
+  - `apps/api/src/common/decorators/data-scope.decorator.ts`
+  - 用于标记需要数据隔离的 Controller 方法
+  - 支持配置隔离策略: { field: 'assignedOrgId' | 'transferredOrgId' | 'organizationId' }
+
+### Task 4: Service 层数据隔离实现 (AC: 1, 2, 3, 4)
+
+- [ ] 4.1 创建 DataScopeService 辅助服务
+  - `apps/api/src/common/services/data-scope.service.ts`
+  - 方法: `buildWhereClause(tenant: TenantContext, baseWhere: object, field?: string): object`
+  - 根据租户角色构建 Prisma WHERE 条件
+  - 市局/系统管理员: 返回原始 WHERE 条件
+  - 分县局: 添加 `{ [field]: tenant.organizationId }` 条件
+  - 移交部门: 添加 `{ transferredOrgId: tenant.organizationId }` 条件
+
+- [ ] 4.2 扩展 UserService 支持数据隔离
+  - `apps/api/src/modules/user/user.service.ts`
+  - findAll() 方法: 分县局管理员只能查询本单位用户
+  - 复用 DataScopeService.buildWhereClause()
+
+- [ ] 4.3 创建 ComplaintService 基础框架 (为 Epic 3 准备)
+  - `apps/api/src/modules/complaint/complaint.service.ts`
+  - findAll() 方法预留数据隔离逻辑
+  - 集成 DataScopeService
+
+### Task 5: 单元测试 (AC: 1-8)
+
+- [ ] 5.1 TenantInterceptor 单元测试
+  - `apps/api/src/common/interceptors/tenant.interceptor.spec.ts`
+  - 测试租户信息正确注入
+  - 测试未认证用户处理
+
+- [ ] 5.2 DataScopeGuard 单元测试
+  - `apps/api/src/common/guards/data-scope.guard.spec.ts`
+  - 测试市局角色: 不注入隔离条件
+  - 测试分县局角色: 注入 assignedOrgId 条件
+  - 测试移交部门角色: 注入 transferredOrgId 条件
+  - 测试系统管理员: 不注入隔离条件
+
+- [ ] 5.3 DataScopeService 单元测试
+  - `apps/api/src/common/services/data-scope.service.spec.ts`
+  - 测试 buildWhereClause() 各角色场景
+  - 测试边界条件 (null tenant, 缺少 organizationId)
+
+### Task 6: 集成测试 (AC: 7)
+
+- [ ] 6.1 数据隔离 E2E 测试
+  - `apps/api/test/data-scope.e2e-spec.ts`
+  - 测试场景: 分县局 A 用户访问分县局 B 数据, 返回 404/403
+  - 测试场景: 市局用户可访问所有分县局数据
+  - 测试场景: 系统管理员可访问所有数据
+
+- [ ] 6.2 用户列表数据隔离测试
+  - `apps/api/test/user.e2e-spec.ts` (扩展)
+  - 测试: 分县局管理员 GET /api/users 只返回本单位用户
+  - 测试: 市局管理员 GET /api/users 返回所有用户
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+1. **AC1: 分县局用户查询投诉列表时自动过滤 (FR17)**
+   - Given 分县局用户 (DistrictHandler 或 DistrictAdmin) 登录
+   - When 访问投诉列表 API (GET /api/complaints)
+   - Then 后端自动添加过滤条件: `WHERE assignedOrgId = 用户所属组织ID`
+   - And 只返回分配给本单位的投诉数据
+   - And 无法通过手动传入其他 organizationId 参数绕过隔离
+
+2. **AC2: 市局用户全局数据访问 (FR18)**
+   - Given 市局用户 (CityAdmin 或 CityOperator) 登录
+   - When 访问投诉列表 API (GET /api/complaints)
+   - Then 后端不添加 organizationId 过滤条件
+   - And 返回所有投诉数据 (包括所有分县局的投诉)
+   - And 可以按 organizationId 筛选特定单位的投诉 (可选过滤)
+
+3. **AC3: 系统管理员全局访问 (安全)**
+   - Given 系统管理员 (SystemAdmin) 登录
+   - When 访问任何 API
+   - Then 不受数据隔离限制, 可访问全部数据
+
+4. **AC4: 移交部门用户数据隔离 (FR17扩展)**
+   - Given 移交部门经办人 (TransferHandler) 登录
+   - When 访问投诉列表 API
+   - Then 后端自动添加过滤条件: `WHERE transferredOrgId = 用户所属组织ID`
+   - And 只返回移交给该部门的投诉数据
+
+5. **AC5: 租户上下文注入 (技术实现)**
+   - Given 任意已认证用户发起请求
+   - When 请求通过 TenantInterceptor 中间件
+   - Then 请求上下文中注入租户信息: `{ userId, organizationId, organizationType, roles }`
+   - And Service 层可通过 `@CurrentTenant()` 装饰器获取租户上下文
+
+6. **AC6: DataScopeGuard 守卫实现 (技术实现)**
+   - Given Controller 方法标注 `@UseGuards(DataScopeGuard)`
+   - When 请求到达该方法
+   - Then DataScopeGuard 根据用户角色决定是否注入数据隔离条件
+   - And 分县局/移交部门角色: 注入 organizationId 过滤条件
+   - And 市局/系统管理员角色: 不注入过滤条件
+
+7. **AC7: 数据隔离越权访问防护 (安全测试)**
+   - Given 分县局 A 的用户登录
+   - When 尝试访问分县局 B 的投诉详情 (GET /api/complaints/:id)
+   - Then 后端返回 404 Not Found 或 403 Forbidden
+   - And 无法看到其他单位的投诉详情
+
+8. **AC8: 数据隔离不影响组织/用户管理 (边界条件)**
+   - Given 分县局管理员 (DistrictAdmin) 登录
+   - When 访问用户管理 API (GET /api/users)
+   - Then 数据隔离应用于用户列表: 只返回本单位用户
+   - When 访问组织管理 API (GET /api/organizations)
+   - Then 返回完整组织树 (用于单位选择器展示)
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic 2 Technical Specification: 组织架构管理</title>
+        <section>Detailed Design - Services and Modules</section>
+        <snippet>定义 DataScopeGuard 守卫职责：数据隔离守卫，输入当前用户、请求参数，输出修改后的查询条件，对分县局用户自动注入 organizationId 过滤条件</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic 2 Technical Specification: 组织架构管理</title>
+        <section>Workflows and Sequencing - 工作流 3: 数据隔离机制</section>
+        <snippet>数据流: 用户请求 → JwtAuthGuard(认证) → DataScopeGuard(注入隔离条件) → Service(执行查询) → 返回隔离后的数据。分县局用户自动添加 WHERE assignedOrgId = organizationId</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/security-architecture.md</path>
+        <title>Security Architecture</title>
+        <section>授权策略 - RBAC 权限守卫</section>
+        <snippet>使用 @Injectable() RolesGuard 实现 CanActivate 接口，验证用户角色是否匹配 requiredRoles。使用 @Roles 装饰器标记需要特定角色的 Controller 方法</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/implementation-patterns.md</path>
+        <title>Implementation Patterns</title>
+        <section>Controller Pattern (NestJS)</section>
+        <snippet>标准 Controller 使用 @UseGuards(JwtAuthGuard, RolesGuard)、@UseInterceptors(TenantInterceptor)、@CurrentTenant() 装饰器获取租户上下文，传递给 Service 层</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics/epic-2-组织架构管理.md</path>
+        <title>Epic 2: 组织架构管理</title>
+        <section>Story 2.6: 数据隔离中间件实现</section>
+        <snippet>实现 TenantInterceptor 在请求上下文中注入租户信息（userId, organizationId, organizationType, roles），Service 层查询时根据租户类型添加过滤条件</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/common/guards/data-scope.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>DataScopeGuard</symbol>
+        <lines>1-37</lines>
+        <reason>现有的 DataScopeGuard 实现，仅处理 DISTRICT_ADMIN 角色。需要扩展支持更多角色 (DistrictHandler, TransferHandler) 和更通用的数据隔离策略</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/user/user.service.ts</path>
+        <kind>service</kind>
+        <symbol>UserService</symbol>
+        <lines>1-100</lines>
+        <reason>UserService 已有 ensureOrganizationScope 方法用于数据隔离校验。需要扩展 findAll 方法以支持自动数据过滤，集成 DataScopeService</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>User, Organization, Complaint</symbol>
+        <lines>9-93</lines>
+        <reason>Prisma schema 定义了 User.organizationId、Complaint.assignedOrgId、Complaint.transferredOrgId 字段，这些是数据隔离的关键过滤字段</reason>
+      </artifact>
+      <artifact>
+        <path>packages/shared/src/constants/roles.ts</path>
+        <kind>constants</kind>
+        <symbol>UserRole enum</symbol>
+        <lines>N/A</lines>
+        <reason>UserRole 枚举定义 6 种角色，DataScopeGuard 需要根据角色类型决定隔离策略 (SYSTEM_ADMIN, CITY_ADMIN, CITY_OPERATOR, DISTRICT_ADMIN, DISTRICT_HANDLER, TRANSFER_HANDLER)</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/interfaces/authenticated-user.interface.ts</path>
+        <kind>interface</kind>
+        <symbol>AuthenticatedUser</symbol>
+        <lines>N/A</lines>
+        <reason>AuthenticatedUser 接口定义 JWT 解析后的用户信息结构，包含 userId, role, organizationId。TenantInterceptor 需要基于此接口构建 TenantContext</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <node>
+        <package name="@nestjs/common" version="^11.0.1">Core NestJS guards, interceptors, decorators</package>
+        <package name="@nestjs/jwt" version="^11.0.0">JWT authentication</package>
+        <package name="@prisma/client" version="^7.0.1">Type-safe database queries with WHERE clauses</package>
+        <package name="class-validator" version="^0.14.3">DTO validation</package>
+        <package name="class-transformer" version="^0.5.1">DTO transformation</package>
+      </node>
+      <workspace>
+        <package name="@minyisuqiu/shared">Shared UserRole enum, OrganizationType enum, utility functions</package>
+      </workspace>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+**架构约束:**
+- 数据隔离在 Service 层统一处理，避免每个 API 重复实现
+- 使用 TenantContext 传递租户信息，确保 Service 方法无状态
+- DataScopeGuard 仅作为安全验证层，不修改查询条件
+- DataScopeService 负责构建 Prisma WHERE 条件
+
+**角色与数据访问矩阵:**
+- SYSTEM_ADMIN: 全局访问所有数据
+- CITY_ADMIN: 全局访问所有数据
+- CITY_OPERATOR: 全局访问所有投诉数据
+- DISTRICT_ADMIN: 仅访问本单位用户和投诉
+- DISTRICT_HANDLER: 仅访问本单位投诉
+- TRANSFER_HANDLER: 仅访问移交给本部门的投诉
+
+**数据隔离字段映射:**
+- 投诉表 (complaints): `assignedOrgId` (分配单位), `transferredOrgId` (移交单位)
+- 用户表 (users): `organizationId` (所属单位)
+
+**技术约束:**
+- 守卫执行顺序: JwtAuthGuard → RolesGuard → DataScopeGuard
+- 拦截器执行顺序: TenantInterceptor (在所有守卫之前)
+- 数据库索引已建立: users.organizationId, complaints.assignedOrgId
+- 不允许在 Controller 层直接修改查询条件，必须通过 Service 层
+  </constraints>
+
+  <interfaces>
+**TenantContext 接口 (需创建):**
+```typescript
+interface TenantContext {
+  userId: string;
+  organizationId: string;
+  organizationType: OrganizationType; // CITY_BUREAU | DISTRICT_BUREAU | TRANSFER_DEPT
+  roles: UserRole[];
+}
+```
+
+**DataScopeService 接口 (需创建):**
+```typescript
+buildWhereClause(
+  tenant: TenantContext,
+  baseWhere: object,
+  field?: string
+): object
+```
+
+**@CurrentTenant() 装饰器 (需创建):**
+```typescript
+export const CurrentTenant = createParamDecorator(
+  (data: unknown, ctx: ExecutionContext): TenantContext => {
+    const request = ctx.switchToHttp().getRequest();
+    return request.tenant;
+  }
+);
+```
+
+**现有接口 (复用):**
+- AuthenticatedUser: JWT 解析后的用户信息 (apps/api/src/modules/auth/interfaces/authenticated-user.interface.ts)
+- DataScopeContext: 现有 Guard 使用的简化上下文 (apps/api/src/common/guards/data-scope.guard.ts:6-8)
+  </interfaces>
+
+  <tests>
+    <standards>
+测试框架: Jest + Supertest
+测试策略: 单元测试 (Service, Guard, Interceptor) + 集成测试 (E2E API 调用)
+覆盖率目标: ≥ 80%
+测试数据库: 使用独立 PostgreSQL 测试数据库
+
+**测试标准:**
+- 每个 Guard/Interceptor 必须有对应的 .spec.ts 单元测试
+- 每个 Service 方法必须测试正常流程和错误场景
+- 数据隔离测试必须覆盖跨组织越权访问场景
+- E2E 测试使用真实 JWT token 和数据库事务回滚
+    </standards>
+    <locations>
+**单元测试:**
+- apps/api/src/common/interceptors/*.spec.ts
+- apps/api/src/common/guards/*.spec.ts
+- apps/api/src/common/services/*.spec.ts
+
+**集成测试:**
+- apps/api/test/data-scope.e2e-spec.ts
+- apps/api/test/user.e2e-spec.ts (扩展现有测试)
+    </locations>
+    <ideas>
+**测试用例思路 (按 AC 映射):**
+
+**AC1 测试 (分县局用户自动过滤):**
+- 创建分县局 A、B，各创建 1 个经办人
+- 创建 3 个投诉: 2 个分配给 A, 1 个分配给 B
+- 经办人 A 登录并调用 GET /api/complaints
+- 断言: 仅返回 2 个投诉（A 的投诉）
+- 断言: 手动传入 organizationId=B 不生效，仍只返回 A 的投诉
+
+**AC2 测试 (市局用户全局访问):**
+- 使用相同测试数据
+- 市局操作员登录并调用 GET /api/complaints
+- 断言: 返回所有 3 个投诉
+- 断言: 传入 organizationId=A 可筛选，仅返回 A 的 2 个投诉
+
+**AC3 测试 (系统管理员全局访问):**
+- 系统管理员登录
+- 调用 GET /api/complaints, GET /api/users, GET /api/organizations
+- 断言: 所有 API 返回全局数据，无隔离限制
+
+**AC4 测试 (移交部门用户隔离):**
+- 创建移交部门 T，创建 1 个经办人
+- 创建 2 个投诉: 1 个移交给 T (transferredOrgId=T), 1 个未移交
+- 经办人 T 登录并调用 GET /api/complaints
+- 断言: 仅返回移交给 T 的 1 个投诉
+
+**AC5 测试 (租户上下文注入):**
+- 单元测试 TenantInterceptor.intercept()
+- Mock Request 对象，注入 JWT user 信息
+- 断言: request.tenant 包含 userId, organizationId, organizationType, roles
+- 测试边界: 未认证用户不注入 tenant
+
+**AC6 测试 (DataScopeGuard 守卫逻辑):**
+- 单元测试 DataScopeGuard.canActivate()
+- 测试场景 1: CITY_ADMIN → 不注入过滤条件
+- 测试场景 2: DISTRICT_ADMIN → 注入 organizationId 过滤
+- 测试场景 3: TRANSFER_HANDLER → 注入 transferredOrgId 过滤
+- 测试场景 4: 未登录用户 → 返回 true (让 JwtAuthGuard 处理)
+
+**AC7 测试 (越权访问防护):**
+- E2E 测试: 经办人 A 登录
+- 获取属于分县局 B 的投诉 ID
+- 调用 GET /api/complaints/{B的投诉ID}
+- 断言: 返回 404 或 403
+- 验证日志: 记录越权访问尝试
+
+**AC8 测试 (用户管理数据隔离):**
+- 分县局管理员 A 登录
+- 调用 GET /api/users
+- 断言: 仅返回 organizationId=A 的用户
+- 调用 GET /api/organizations
+- 断言: 返回完整组织树 (用于单位选择器，不受隔离限制)
+
+**DataScopeService 单元测试:**
+- 测试 buildWhereClause 方法各角色场景
+- 测试 baseWhere 合并逻辑 (避免覆盖现有条件)
+- 测试边界: tenant=null, organizationId=undefined
+    </ideas>
+  </tests>
+</story-context>

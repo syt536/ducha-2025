@@ -1,0 +1,199 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>6</epicId>
+    <storyId>2</storyId>
+    <title>市局审核移交反馈并办结</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-09</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/6-2-city-review-transfer-completion.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>审核移交部门的反馈并办结移交投诉</iWant>
+    <soThat>完成移交流程闭环</soThat>
+    <tasks>
+      <task id="1" title="后端服务 - 办结移交方法实现">
+        <subtask>1.1 在 complaint-workflow.service.ts 添加 completeTransfer 方法</subtask>
+        <subtask>1.2 调用 NotificationService 向移交部门发送通知</subtask>
+      </task>
+      <task id="2" title="后端 DTO 和控制器">
+        <subtask>2.1 创建 TransferCompleteDto</subtask>
+        <subtask>2.2 在 ComplaintController 添加办结端点</subtask>
+      </task>
+      <task id="3" title="后端状态机扩展">
+        <subtask>3.1 验证状态转换规则: TRANSFER_FEEDBACK → TRANSFER_COMPLETED</subtask>
+        <subtask>3.2 确保 WorkflowAction 枚举包含 TRANSFER_COMPLETE</subtask>
+      </task>
+      <task id="4" title="后端通知类型扩展">
+        <subtask>4.1 添加 TRANSFER_COMPLETED 通知类型</subtask>
+        <subtask>4.2 配置通知模板和消息内容</subtask>
+      </task>
+      <task id="5" title="后端单元测试">
+        <subtask>5.1 添加 completeTransfer 测试用例</subtask>
+      </task>
+      <task id="6" title="前端 API 服务扩展">
+        <subtask>6.1 添加 completeTransfer 方法</subtask>
+      </task>
+      <task id="7" title="前端移交反馈详情展示">
+        <subtask>7.1 处理 TRANSFER_FEEDBACK 状态显示</subtask>
+        <subtask>7.2 确保附件预览功能正常</subtask>
+      </task>
+      <task id="8" title="前端办结操作组件">
+        <subtask>8.1 创建 TransferCompleteModal.tsx</subtask>
+        <subtask>8.2 在 ComplaintDetailDrawer 集成办结按钮</subtask>
+        <subtask>8.3 在 modal/index.ts 导出新组件</subtask>
+      </task>
+      <task id="9" title="前端移交列表状态筛选">
+        <subtask>9.1 确保列表支持筛选 TRANSFER_FEEDBACK 状态</subtask>
+        <subtask>9.2 市局用户可见所有移交投诉</subtask>
+      </task>
+      <task id="10" title="前端类型定义扩展">
+        <subtask>10.1 确认 TransferCompleteParams 接口</subtask>
+        <subtask>10.2 确认 ComplaintStatusTag 支持 TRANSFER_COMPLETED</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" title="移交反馈列表筛选">
+      <given>市局用户登录系统</given>
+      <when>访问移交投诉列表并筛选状态为"移交已反馈"</when>
+      <then>列表显示所有 status = TRANSFER_FEEDBACK 的投诉</then>
+      <fields>投诉编号、投诉内容摘要、移交部门、移交时间、反馈时间</fields>
+    </criterion>
+    <criterion id="AC2" title="移交反馈详情查看">
+      <given>市局用户点击状态为 TRANSFER_FEEDBACK 的投诉</given>
+      <when>查看详情</when>
+      <then>详情页显示完整投诉信息、移交原因、transferFeedbackContent 字段、附件、办结按钮</then>
+    </criterion>
+    <criterion id="AC3" title="附件在线预览">
+      <given>市局用户在移交投诉详情页</given>
+      <when>移交反馈包含附件</when>
+      <then>支持预览图片、PDF、播放音频、下载所有类型附件</then>
+    </criterion>
+    <criterion id="AC4" title="办结移交投诉">
+      <given>市局用户在移交投诉详情页</given>
+      <when>状态为 TRANSFER_FEEDBACK 且点击"办结"按钮</when>
+      <then>弹出确认对话框、状态更新为 TRANSFER_COMPLETED、记录 completedAt、WorkflowLog、AuditLog</then>
+    </criterion>
+    <criterion id="AC5" title="办结通知发送">
+      <given>市局用户成功办结移交投诉</given>
+      <when>办结操作完成</when>
+      <then>向移交部门发送站内消息通知 (类型: TRANSFER_COMPLETED)</then>
+    </criterion>
+    <criterion id="AC6" title="状态校验">
+      <given>用户调用办结 API</given>
+      <when>投诉状态不是 TRANSFER_FEEDBACK</when>
+      <then>返回 400 BadRequest</then>
+    </criterion>
+    <criterion id="AC7" title="API契约">
+      <endpoint>PUT /api/complaints/:id/transfer-complete</endpoint>
+      <permissions>CITY_ADMIN, CITY_OPERATOR</permissions>
+      <requestBody>{ comment?: string }</requestBody>
+      <precondition>status = TRANSFER_FEEDBACK</precondition>
+      <targetStatus>TRANSFER_COMPLETED</targetStatus>
+    </criterion>
+    <criterion id="AC8" title="已办结状态不可再操作">
+      <given>移交投诉已办结 (status = TRANSFER_COMPLETED)</given>
+      <when>尝试对该投诉执行任何状态变更操作</when>
+      <then>返回 400 BadRequest，终态不可修改</then>
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-6-移交流程.md" title="Epic 6: 移交流程" section="Story 6.2" snippet="市局用户审核移交部门反馈，点击办结后状态更新为 TRANSFER_COMPLETED，记录 completedAt，向移交部门发送通知"/>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR64" snippet="市局用户可以审核移交部门的反馈并办结"/>
+      <doc path="docs/sprint-artifacts/tech-spec-epic-6.md" title="Epic 6 技术规格" section="Detailed Design" snippet="移交流程状态机: TRANSFER_FEEDBACK → TRANSFER_COMPLETED (终态)，API: PUT /api/complaints/:id/transfer-complete，权限: CITY_ADMIN/CITY_OPERATOR"/>
+      <doc path="docs/architecture/implementation-patterns.md" title="实现模式" section="Service Pattern" snippet="复用 Serializable 事务、状态转换验证、WorkflowLog 记录、NotificationService 通知的标准模式"/>
+      <doc path="docs/architecture/api-contracts.md" title="API契约" section="统一响应格式" snippet="成功: {success: true, data, message}，错误: {success: false, code, message}"/>
+      <doc path="docs/sprint-artifacts/6-1-transfer-department-handling.md" title="Story 6.1" section="Learnings" snippet="startTransferProcessing 和 submitTransferFeedback 方法模式可直接复用于 completeTransfer"/>
+    </docs>
+    <code>
+      <file path="apps/api/src/modules/complaint/complaint-workflow.service.ts" kind="service" symbol="ComplaintWorkflowService" lines="652-813" reason="包含 startTransferProcessing 和 submitTransferFeedback 方法，需要添加 completeTransfer 方法，复用相同模式"/>
+      <file path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" lines="547-611" reason="需要添加 PUT /complaints/:id/transfer-complete 端点，参考现有移交相关端点"/>
+      <file path="apps/api/src/modules/workflow/state-machine.ts" kind="config" symbol="STATE_TRANSITIONS" lines="1-37" reason="状态机定义，验证 TRANSFER_FEEDBACK → TRANSFER_COMPLETED 转换规则已存在"/>
+      <file path="apps/api/src/modules/complaint/dto/transfer-feedback.dto.ts" kind="dto" symbol="TransferFeedbackDto" lines="1-21" reason="DTO 结构参考，用于创建 TransferCompleteDto"/>
+      <file path="apps/web/src/services/complaint.ts" kind="service" symbol="complaintService" lines="351-432" reason="需要添加 completeTransfer API 方法"/>
+      <file path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="component" symbol="ComplaintDetailDrawer" lines="1-447" reason="需要添加 TRANSFER_FEEDBACK 状态的办结按钮和 TransferCompleteModal 集成"/>
+      <file path="apps/web/src/pages/complaint/components/modal/TransferFeedbackModal.tsx" kind="component" symbol="TransferFeedbackModal" lines="1-99" reason="Modal 组件结构参考，用于创建 TransferCompleteModal"/>
+      <file path="apps/web/src/pages/complaint/components/modal/index.ts" kind="index" symbol="exports" lines="1-6" reason="需要添加 TransferCompleteModal 导出"/>
+      <file path="apps/web/src/pages/complaint/TransferListPage.tsx" kind="page" symbol="TransferListPage" lines="1-214" reason="移交列表页，市局审核需确保可见所有移交投诉"/>
+    </code>
+    <dependencies>
+      <ecosystem name="node">
+        <backend>
+          <package name="@nestjs/common" version="^11.0.1"/>
+          <package name="@prisma/client" version="^7.0.1"/>
+          <package name="class-validator" version="^0.14.3"/>
+          <package name="class-transformer" version="^0.5.1"/>
+          <package name="jest" version="^30.0.0"/>
+        </backend>
+        <frontend>
+          <package name="react" version="^19.2.0"/>
+          <package name="antd" version="^6.0.0"/>
+          <package name="axios" version="^1.13.2"/>
+          <package name="vitest" version="^4.0.14"/>
+        </frontend>
+        <shared>
+          <package name="@minyisuqiu/shared" version="workspace:^"/>
+        </shared>
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="state-machine">状态转换: TRANSFER_FEEDBACK → TRANSFER_COMPLETED (终态)，TRANSFER_COMPLETED 状态不允许任何后续状态变更</constraint>
+    <constraint type="permission">办结操作仅限 CITY_ADMIN 和 CITY_OPERATOR 角色</constraint>
+    <constraint type="data-visibility">市局用户可查看所有移交投诉，不受 transferredOrgId 限制</constraint>
+    <constraint type="transaction">状态转换、日志记录、通知发送在同一事务中执行 (Serializable 隔离级别)</constraint>
+    <constraint type="audit">所有移交状态变更记录到 WorkflowLog 和 AuditLog</constraint>
+    <constraint type="notification">办结时向 transferredOrgId 对应部门发送站内通知</constraint>
+    <constraint type="pattern">复用 ComplaintWorkflowService 现有方法模式: $transaction + Serializable + WorkflowLog + AuditLog + Notification</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="PUT /api/complaints/:id/transfer-complete" kind="REST endpoint">
+      <signature>PUT /complaints/:id/transfer-complete</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+      <permissions>@Roles(UserRole.CITY_ADMIN, UserRole.CITY_OPERATOR)</permissions>
+      <requestBody>TransferCompleteDto { comment?: string }</requestBody>
+      <response>ApiResponse&lt;Complaint&gt;</response>
+    </interface>
+    <interface name="completeTransfer" kind="service method">
+      <signature>completeTransfer(tenant: TenantContext, id: string, dto: TransferCompleteDto): Promise&lt;Complaint&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint-workflow.service.ts</path>
+    </interface>
+    <interface name="completeTransfer" kind="frontend API">
+      <signature>completeTransfer(complaintId: string, params: { comment?: string }): Promise&lt;Complaint&gt;</signature>
+      <path>apps/web/src/services/complaint.ts</path>
+    </interface>
+    <interface name="TransferCompleteModal" kind="React component">
+      <signature>TransferCompleteModal: React.FC&lt;{ visible, complaintId, complaintNo, onClose, onSuccess }&gt;</signature>
+      <path>apps/web/src/pages/complaint/components/modal/TransferCompleteModal.tsx</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      <backend>Jest + Supertest，单元测试覆盖核心业务逻辑，集成测试验证 API 端点和数据库交互，遵循 AAA 模式 (Arrange-Act-Assert)</backend>
+      <frontend>Vitest + React Testing Library，组件测试验证用户交互，测试文件与组件同目录或 __tests__ 子目录</frontend>
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/complaint-workflow.service.spec.ts</location>
+      <location>apps/api/src/modules/complaint/complaint.controller.spec.ts</location>
+      <location>apps/web/src/pages/complaint/__tests__/</location>
+    </locations>
+    <ideas>
+      <idea ac="AC4" desc="测试正常办结流程 TRANSFER_FEEDBACK → TRANSFER_COMPLETED"/>
+      <idea ac="AC4" desc="测试 completedAt 时间记录"/>
+      <idea ac="AC5" desc="测试办结后通知发送调用"/>
+      <idea ac="AC6" desc="测试非 TRANSFER_FEEDBACK 状态拒绝办结 (返回 400)"/>
+      <idea ac="AC8" desc="测试已办结投诉拒绝再次操作 (终态保护)"/>
+      <idea ac="AC7" desc="测试权限控制 (仅 CITY_ADMIN/CITY_OPERATOR 可调用)"/>
+      <idea ac="AC1" desc="测试移交投诉列表筛选 TRANSFER_FEEDBACK 状态"/>
+    </ideas>
+  </tests>
+</story-context>

@@ -1,0 +1,224 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>4</epicId>
+    <storyId>5</storyId>
+    <title>即将超期与已超期投诉列表</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-06</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/4-5-overdue-complaint-list.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户或分县局用户</asA>
+    <iWant>快速查看所有即将超期和已超期的投诉件</iWant>
+    <soThat>以便优先处理紧急投诉</soThat>
+    <tasks>
+      <task id="1" title="后端API扩展 - 添加slaStatus查询参数" ac="6">
+        <subtask>修改QueryComplaintDto添加slaStatus参数(@IsOptional, @IsEnum(SlaStatus))</subtask>
+        <subtask>修改ComplaintQueryService.findAll()接收slaStatus参数</subtask>
+        <subtask>实现内存筛选逻辑(slaInfo.status匹配后过滤)</subtask>
+        <subtask>根据slaStatus排序: WARNING按remainingDays升序, OVERDUE按remainingDays升序</subtask>
+        <subtask>添加统计接口GET /api/complaints/sla-counts返回各状态数量</subtask>
+      </task>
+      <task id="2" title="后端单元测试 - slaStatus筛选" ac="6">
+        <subtask>扩展complaint-query.service.spec.ts测试slaStatus=WARNING筛选</subtask>
+        <subtask>测试slaStatus=OVERDUE筛选</subtask>
+        <subtask>测试WARNING结果按remainingDays升序排列</subtask>
+        <subtask>测试getSlaCountsForUser方法</subtask>
+      </task>
+      <task id="3" title="前端Tab组件实现" ac="1,7">
+        <subtask>修改ComplaintListPage.tsx添加Tabs组件(全部/待办/即将超期/已超期)</subtask>
+        <subtask>添加状态管理activeTab和slaCounts</subtask>
+        <subtask>调用getSlaStatusCounts API获取数量</subtask>
+        <subtask>Tab标签使用Badge显示数量徽标(黄色/红色)</subtask>
+        <subtask>根据activeTab设置API查询参数slaStatus</subtask>
+      </task>
+      <task id="4" title="前端行高亮样式实现" ac="2,3,8">
+        <subtask>在ComplaintTable.tsx添加rowClassName逻辑</subtask>
+        <subtask>根据slaInfo.status返回对应CSS类名(sla-warning-row/sla-overdue-row)</subtask>
+        <subtask>添加CSS样式: WARNING浅黄色(#FFFBEB)和悬停色(#FEF3C7)</subtask>
+        <subtask>添加CSS样式: OVERDUE浅红色(#FEF2F2)和悬停色(#FEE2E2)</subtask>
+      </task>
+      <task id="5" title="前端API服务扩展" ac="6,7">
+        <subtask>修改complaint.ts添加slaStatus参数支持</subtask>
+        <subtask>添加getSlaStatusCounts API方法</subtask>
+        <subtask>更新类型定义SlaStatusCounts接口</subtask>
+      </task>
+      <task id="6" title="前端列表统计信息显示" ac="2,3">
+        <subtask>在Tab内容区域顶部添加Alert组件</subtask>
+        <subtask>即将超期Tab显示warning类型Alert</subtask>
+        <subtask>已超期Tab显示error类型Alert</subtask>
+      </task>
+      <task id="7" title="前端组件单元测试" ac="1,2,3,7,8">
+        <subtask>创建ComplaintListPage.test.tsx测试Tab渲染</subtask>
+        <subtask>测试Badge徽标数量显示</subtask>
+        <subtask>测试行高亮CSS类名应用</subtask>
+      </task>
+      <task id="8" title="集成测试 - 完整流程验证" ac="4,5" optional="true">
+        <subtask>市局用户查看全局即将超期/已超期列表</subtask>
+        <subtask>分县局用户仅看到本单位数据</subtask>
+        <subtask>Tab切换正确触发API请求和筛选</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="1" title="投诉列表Tab切换筛选" fr="FR39-40">
+      <given>用户在投诉管理页面</given>
+      <when>查看顶部Tab选项</when>
+      <then>显示4个Tab: "全部"、"待办"、"即将超期"、"已超期"</then>
+      <and>默认选中"全部"Tab</and>
+      <and>每个Tab旁边显示对应数量徽标</and>
+    </ac>
+    <ac id="2" title="即将超期Tab筛选逻辑" fr="FR39-40">
+      <given>用户点击"即将超期"Tab</given>
+      <when>列表数据加载</when>
+      <then>仅显示slaInfo.status == WARNING的投诉</then>
+      <and>按slaInfo.remainingDays升序排列</and>
+      <and>列表顶部显示统计: "即将超期 N 件"</and>
+      <and>表格行背景显示浅黄色高亮(#FFFBEB)</and>
+    </ac>
+    <ac id="3" title="已超期Tab筛选逻辑" fr="FR39-40">
+      <given>用户点击"已超期"Tab</given>
+      <when>列表数据加载</when>
+      <then>仅显示slaInfo.status == OVERDUE的投诉</then>
+      <and>按超期天数降序排列(超期最久的在前)</and>
+      <and>列表顶部显示统计: "已超期 N 件"</and>
+      <and>表格行背景显示浅红色高亮(#FEF2F2)</and>
+    </ac>
+    <ac id="4" title="分县局数据隔离" fr="FR40">
+      <given>分县局用户登录系统</given>
+      <when>查看"即将超期"或"已超期"列表</when>
+      <then>仅显示本单位相关的投诉(assignedOrgId == 当前用户organizationId)</then>
+      <and>数量徽标仅统计本单位投诉</and>
+    </ac>
+    <ac id="5" title="市局全局查看权限" fr="FR39">
+      <given>市局用户登录系统</given>
+      <when>查看"即将超期"或"已超期"列表</when>
+      <then>显示全局所有单位的即将超期/已超期投诉</then>
+      <and>可通过单位筛选框进一步过滤</and>
+    </ac>
+    <ac id="6" title="API支持slaStatus筛选参数" fr="API Contract">
+      <given>前端请求投诉列表</given>
+      <when>携带slaStatus查询参数</when>
+      <then>后端根据slaStatus值动态筛选: WARNING返回即将超期, OVERDUE返回已超期</then>
+      <and>响应数据按相应规则排序</and>
+    </ac>
+    <ac id="7" title="Tab数量徽标实时显示" fr="UX Enhancement">
+      <given>投诉列表页面加载</given>
+      <when>API返回数据</when>
+      <then>各Tab数量徽标同步更新</then>
+      <and>徽标使用对应状态颜色(黄色/红色)</and>
+    </ac>
+    <ac id="8" title="行高亮与SlaIndicator协同显示" fr="UX Design">
+      <given>投诉列表使用Tab筛选</given>
+      <when>显示即将超期或已超期投诉</when>
+      <then>表格行背景使用状态对应浅色高亮</then>
+      <and>SlaIndicator列正常显示状态标签(与行高亮互补)</and>
+      <and>鼠标悬停时行高亮色加深</and>
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-4-派发与督办管理.md" title="Epic 4: 派发与督办管理" section="Story 4.5" snippet="定义即将超期与已超期投诉列表的用户故事和验收标准，包括Tab切换、筛选逻辑、数据隔离要求。"/>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="Functional Requirements" section="FR39-FR40 督办与时限管理" snippet="FR39: 市局用户可查看所有即将超期和已超期投诉件列表; FR40: 分县局用户可查看本单位即将超期和已超期投诉件列表。"/>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="SLA计算引擎 + 多租户数据隔离" snippet="SlaService提供calculateRemainingDays和getSlaStatus方法；多租户通过TenantContext和DataScopeService实现数据隔离。"/>
+      <doc path="docs/ux-design-specification.md" title="UX Design Specification" section="Component Library" snippet="SLAIndicator组件(461-465行): 数字+颜色(>2天绿色,1-2天橙色,超期红色)+图标; Tabs组件支持Badge徽标显示数量。"/>
+    </docs>
+    <code>
+      <file path="apps/api/src/modules/complaint/complaint-query.service.ts" kind="service" symbol="ComplaintQueryService.findAll" lines="31-75" reason="主查询方法，需扩展支持slaStatus筛选参数，在获取slaInfo后进行内存过滤和排序"/>
+      <file path="apps/api/src/modules/complaint/dto/query-complaint.dto.ts" kind="dto" symbol="QueryComplaintDto" lines="1-77" reason="需添加slaStatus可选参数(@IsEnum(SlaStatus))"/>
+      <file path="apps/api/src/modules/workflow/sla.service.ts" kind="service" symbol="SlaService.getSlaStatus" lines="81-127" reason="已实现SLA状态计算逻辑，可直接复用判断WARNING/OVERDUE状态"/>
+      <file path="apps/web/src/pages/complaint/ComplaintListPage.tsx" kind="page" symbol="ComplaintListPage" lines="1-416" reason="需添加Tabs组件、状态管理(activeTab/slaCounts)、Tab切换触发slaStatus筛选"/>
+      <file path="apps/web/src/pages/complaint/components/table/ComplaintTable.tsx" kind="component" symbol="ComplaintTable" lines="1-317" reason="需添加rowClassName逻辑根据slaInfo.status返回行高亮CSS类"/>
+      <file path="apps/web/src/components/business/complaint/SLAIndicator.tsx" kind="component" symbol="SLAIndicator" lines="1-106" reason="已实现5种SLA状态显示，行高亮应与此组件颜色互补"/>
+      <file path="apps/web/src/services/complaint.ts" kind="service" symbol="fetchComplaints, getSlaStatusCounts" lines="20-27" reason="需扩展fetchComplaints支持slaStatus参数，添加getSlaStatusCounts新API"/>
+      <file path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" reason="需添加GET /api/complaints/sla-counts端点"/>
+    </code>
+    <dependencies>
+      <node>
+        <package name="antd" version="^6.0.0">Tabs, Badge, Alert组件</package>
+        <package name="@ant-design/icons" version="^6.1.0">WarningOutlined等图标</package>
+        <package name="react" version="^19.2.0">React框架</package>
+        <package name="zustand" version="^5.0.8">状态管理</package>
+        <package name="dayjs" version="^1.11.19">日期处理</package>
+        <package name="axios" version="^1.13.2">HTTP客户端</package>
+      </node>
+      <nestjs>
+        <package name="@nestjs/common" version="^11.0.1">NestJS核心</package>
+        <package name="class-validator" version="^0.14.3">DTO验证(@IsEnum)</package>
+        <package name="@prisma/client" version="^7.0.1">数据库ORM</package>
+        <package name="date-fns" version="^4.1.0">日期计算</package>
+      </nestjs>
+      <shared>
+        <package name="@minyisuqiu/shared" version="workspace:^">SlaStatus枚举、SlaInfo类型、ComplaintQueryParams等共享类型</package>
+      </shared>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture" priority="high">SLA筛选在应用层实现: 由于slaInfo是动态计算的(每次请求实时计算),无法在数据库层面直接筛选SLA状态。需先查询所有投诉,计算slaInfo后在内存中筛选。</constraint>
+    <constraint type="performance" priority="medium">对于大量投诉数据,内存筛选可能影响性能。根据NFR要求(年5000-10000件),当前设计可满足需求。</constraint>
+    <constraint type="data-isolation" priority="high">继续使用TenantContext和DataScopeService实现数据隔离，确保分县局只能查看本单位投诉。</constraint>
+    <constraint type="ux-consistency" priority="high">行高亮使用浅色背景(#FFFBEB/#FEF2F2)，SLAIndicator使用深色标签，形成视觉互补而非冲突。</constraint>
+    <constraint type="api-contract" priority="high">新增slaStatus参数为可选，不影响现有API调用。新增/sla-counts端点独立于现有列表接口。</constraint>
+    <constraint type="testing" priority="high">后端使用Jest，前端使用Vitest。Mock共享包路径: apps/api/test/__mocks__/shared.ts</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="GET /api/complaints" kind="REST endpoint">
+      <signature>GET /api/complaints?slaStatus=WARNING|OVERDUE&amp;...其他现有参数</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+      <notes>扩展现有端点，添加可选slaStatus查询参数</notes>
+    </interface>
+    <interface name="GET /api/complaints/sla-counts" kind="REST endpoint">
+      <signature>GET /api/complaints/sla-counts → { warning: number, overdue: number, normal: number, completed: number }</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+      <notes>新增端点，返回当前用户可见投诉的SLA状态数量统计</notes>
+    </interface>
+    <interface name="SlaStatus" kind="enum">
+      <signature>enum SlaStatus { NORMAL, WARNING, OVERDUE, COMPLETED, OVERDUE_COMPLETED }</signature>
+      <path>packages/shared/src/types/sla.ts</path>
+      <notes>已在shared包中定义，用于slaStatus参数验证</notes>
+    </interface>
+    <interface name="SlaStatusCounts" kind="interface">
+      <signature>interface SlaStatusCounts { warning: number; overdue: number; normal: number; completed: number; }</signature>
+      <path>packages/shared/src/types/sla.ts</path>
+      <notes>新增接口，/sla-counts端点响应类型</notes>
+    </interface>
+    <interface name="ComplaintQueryParams.slaStatus" kind="type extension">
+      <signature>slaStatus?: SlaStatus.WARNING | SlaStatus.OVERDUE</signature>
+      <path>packages/shared/src/types/complaint.ts</path>
+      <notes>扩展现有查询参数类型</notes>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用Jest测试框架，位于apps/api/src/**/*.spec.ts。前端使用Vitest测试框架，位于apps/web/src/**/*.test.tsx。
+      Mock共享包: apps/api/test/__mocks__/shared.ts已包含SlaStatus枚举。
+      测试命名规范: describe(模块名) > it('ACx: 测试场景描述')。
+      前端测试使用@testing-library/react进行组件渲染和交互测试。
+    </standards>
+    <locations>
+      <location pattern="apps/api/src/**/*.spec.ts">后端单元测试</location>
+      <location pattern="apps/web/src/**/*.test.tsx">前端组件测试</location>
+      <location pattern="apps/api/test/**/*.e2e-spec.ts">端到端测试</location>
+    </locations>
+    <ideas>
+      <idea ac="1">测试Tabs组件渲染4个标签(全部/待办/即将超期/已超期)，默认选中"全部"</idea>
+      <idea ac="2">测试点击"即将超期"Tab后，API请求携带slaStatus=WARNING参数</idea>
+      <idea ac="3">测试点击"已超期"Tab后，API请求携带slaStatus=OVERDUE参数</idea>
+      <idea ac="4">测试分县局用户调用/sla-counts时，只返回本单位投诉统计</idea>
+      <idea ac="5">测试市局用户调用/sla-counts时，返回全局投诉统计</idea>
+      <idea ac="6">测试后端findAll方法接收slaStatus=WARNING时，仅返回WARNING状态投诉</idea>
+      <idea ac="6">测试后端findAll方法接收slaStatus=OVERDUE时，仅返回OVERDUE状态投诉</idea>
+      <idea ac="6">测试WARNING结果按remainingDays升序排列</idea>
+      <idea ac="7">测试Badge徽标显示正确数量</idea>
+      <idea ac="8">测试WARNING行具有sla-warning-row CSS类</idea>
+      <idea ac="8">测试OVERDUE行具有sla-overdue-row CSS类</idea>
+    </ideas>
+  </tests>
+</story-context>

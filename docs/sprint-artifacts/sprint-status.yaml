@@ -1,0 +1,116 @@
+# generated: 2025-11-27
+# project: minyisuqiu
+# project_key: minyisuqiu
+# tracking_system: file-system
+# story_location: docs/sprint-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic exists in epic file but not contexted
+#   - contexted: Epic tech context created (required before drafting stories)
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - drafted: Story file created in stories folder
+#   - ready-for-dev: Draft approved and story context created
+#   - in-progress: Developer actively working on implementation
+#   - review: Under SM review (via code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - completed: Retrospective has been done
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epics should be 'contexted' before stories can be 'drafted'
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically drafts next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', SM reviews, then Dev moves to 'done'
+
+generated: 2025-11-27
+project: minyisuqiu
+project_key: minyisuqiu
+tracking_system: file-system
+story_location: docs/sprint-artifacts
+
+development_status:
+  # Epic 1: 基础设施与认证 (FR1-FR7)
+  epic-1: contexted
+  1-1-project-initialization-monorepo: done
+  1-2-database-design-prisma: done
+  1-3-jwt-authentication: done
+  1-4-session-management-auto-logout: done
+  1-5-password-complexity-validation: done
+  1-6-login-logging: done
+  1-7-admin-force-logout: done
+  epic-1-retrospective: optional
+
+  # Epic 2: 组织架构管理 (FR8-FR18)
+  epic-2: contexted
+  2-1-organization-tree-structure: done
+  2-2-rbac-role-permissions: done
+  2-3-user-account-creation: done
+  2-4-user-info-modification-disable: done
+  2-5-password-reset: done
+  2-6-data-isolation-middleware: done
+  2-7-department-disable-data-retention: done
+  epic-2-retrospective: completed
+
+  # Epic 3: 投诉登记与受理 (FR19-FR29)
+  epic-3: contexted
+  3-1-complaint-registration-form: done
+  3-2-complaint-query-list: done
+  3-3-complaint-detail-drawer: done
+  3-4-complaint-acceptance: done
+  3-5-complaint-transfer: done
+  epic-3-retrospective: completed
+
+  # Epic 4: 派发与督办管理 (FR30-FR40)
+  epic-4: backlog
+  4-1-intelligent-dispatch-recommendation: done
+  4-2-single-batch-dispatch: done
+  4-3-sla-auto-calculation: done
+  4-4-remaining-days-status-indicator: done
+  4-5-overdue-complaint-list: done
+  epic-4-retrospective: optional
+
+  # Epic 5: 投诉办理与审核 (FR41-FR60)
+  epic-5: backlog
+  5-1-start-processing: done
+  5-2-upload-feedback-materials: done
+  5-3-attachment-preview-download: done
+  5-4-extension-request-approval: done
+  5-5-city-review-feedback: done
+  5-6-complaint-completion-satisfaction: done
+  epic-5-retrospective: completed
+
+  # Epic 6: 移交流程 (FR61-FR64)
+  epic-6: contexted
+  6-1-transfer-department-handling: done
+  6-2-city-review-transfer-completion: done
+  epic-6-retrospective: optional
+
+  # Epic 7: 统计分析与可视化 (FR65-FR77)
+  epic-7: contexted
+  7-1-statistics-calculation-service: done  # All HIGH and MEDIUM priority issues fixed - 10/10 tests passing
+  7-2-report-full-data-statistics: done  # All review issues fixed - Tasks 1-9 completed, AC coverage 100%
+  7-3-report-category-statistics: done  # Second review APPROVED - All MEDIUM issues resolved, 8/8 ACs implemented
+  7-4-report-data-statistics: done  # All 8 tasks completed, 28/28 tests passing, Review APPROVED
+  7-5-report-processing-status: review
+  7-6-visualization-global-charts: backlog
+  7-7-visualization-unit-analysis: backlog
+  epic-7-retrospective: optional
+
+  # Epic 8: 消息通知与审计 (FR78-FR98)
+  epic-8: backlog
+  8-1-in-app-message-center: backlog
+  8-2-notification-trigger-rules: backlog
+  8-3-email-notification: backlog
+  8-4-audit-log-query: backlog
+  8-5-holiday-configuration: backlog
+  8-6-system-parameter-configuration: backlog
+  8-7-data-backup-recovery: backlog
+  8-8-system-monitoring-dashboard: backlog
+  epic-8-retrospective: optional

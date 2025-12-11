@@ -1,0 +1,258 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>5</epicId>
+    <storyId>3</storyId>
+    <title>附件在线预览与下载</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-07</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/5-3-attachment-preview-download.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>用户</asA>
+    <iWant>在投诉详情页预览和下载附件</iWant>
+    <soThat>查看证据材料</soThat>
+    <tasks>
+      <task id="1" title="后端附件下载API - GET /api/attachments/:id/download" ac="6,7,8,10">
+        <subtask>1.1 在 file.controller.ts 添加下载端点 @Get(':id/download')</subtask>
+        <subtask>1.2 在 attachment.service.ts 添加 downloadById 方法（权限校验+文件流返回）</subtask>
+      </task>
+      <task id="2" title="后端附件预览API - GET /api/attachments/:id/preview" ac="7,9,10">
+        <subtask>2.1 在 file.controller.ts 添加预览端点 @Get(':id/preview')</subtask>
+        <subtask>2.2 在 attachment.service.ts 添加 previewById 方法</subtask>
+      </task>
+      <task id="3" title="后端权限校验服务" ac="7,10">
+        <subtask>3.1 实现 checkAccess 方法校验用户对附件的访问权限</subtask>
+      </task>
+      <task id="4" title="后端单元测试" ac="7,8,9,10">
+        <subtask>4.1 创建/扩展 attachment.service.spec.ts 测试用例</subtask>
+      </task>
+      <task id="5" title="前端附件预览组件 - AttachmentPreview" ac="1,2,3,4,5">
+        <subtask>5.1 创建 AttachmentPreview.tsx 组件</subtask>
+      </task>
+      <task id="6" title="前端图片预览功能" ac="2">
+        <subtask>6.1 使用 Ant Design Image.PreviewGroup 实现图片预览</subtask>
+      </task>
+      <task id="7" title="前端音频播放器组件" ac="4">
+        <subtask>7.1 创建 AudioPlayer.tsx 组件</subtask>
+      </task>
+      <task id="8" title="前端API服务扩展" ac="6,8,9">
+        <subtask>8.1 在 services/file.ts 创建文件服务</subtask>
+      </task>
+      <task id="9" title="前端投诉详情页集成" ac="1">
+        <subtask>9.1 在 ComplaintDetailDrawer.tsx 集成 AttachmentPreview</subtask>
+      </task>
+      <task id="10" title="前端组件测试" ac="2,4,5">
+        <subtask>10.1 ���建 AttachmentPreview.test.tsx</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="1" title="附件列表显示" fr="FR45-FR48">
+      投诉详情页显示附件列表，包含文件名、类型图标、大小、上传时间，每个附件显示预览和下载按钮
+    </ac>
+    <ac id="2" title="图片附件预览" fr="FR45">
+      点击图片附件弹出预览对话框，支持放大、缩小、旋转、切换（多图时），使用 Ant Design Image.PreviewGroup
+    </ac>
+    <ac id="3" title="PDF附件预览" fr="FR46">
+      点击PDF附件在新标签页打开或内联显示PDF查看器
+    </ac>
+    <ac id="4" title="音频附件播放" fr="FR47">
+      点击音频附件显示播放器，支持播放、暂停、进度条拖动、音量调节
+    </ac>
+    <ac id="5" title="文档附件下载" fr="FR48">
+      点击Word/Excel附件直接触发下载，保持原始文件名
+    </ac>
+    <ac id="6" title="通用下载功能" fr="FR48">
+      点击任意附件下��按钮触发文件下载到本地，保留原始文件名
+    </ac>
+    <ac id="7" title="附件访问权限校验" fr="FR49">
+      非授权用户访问附件URL返回 403 Forbidden，仅投诉相关用户可访问
+    </ac>
+    <ac id="8" title="API契约-下载端点">
+      GET /api/attachments/:id/download 返回文件流，Content-Disposition: attachment
+    </ac>
+    <ac id="9" title="API契约-预览端点">
+      GET /api/attachments/:id/preview 返回文件流，Content-Disposition: inline
+    </ac>
+    <ac id="10" title="数据隔离校验">
+      分县局用户访问非本单位投诉附件返回 404 NotFound（隐藏存在性）
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-5-投诉办理与审核.md" title="Epic 5: 投诉办理与审核" section="Story 5.3">
+        定义附件在线预览与下载的用户故事和验收标准，包括图片预览、PDF预览、音频播放、文档下载和权限校验
+      </doc>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR45-FR49">
+        FR45: 图片预览（缩略图和大图）；FR46: PDF预览；FR47: 音频播放；FR48: 附件下载；FR49: 附件访问权限校验
+      </doc>
+      <doc path="docs/architecture/security-architecture.md" title="安全架构" section="授权策略">
+        RBAC权限守卫实现，用户角色校验，数据隔离策略
+      </doc>
+      <doc path="docs/architecture/data-architecture.md" title="数据架构" section="Attachment模型">
+        Attachment模型定义：id, complaintId, fileName, fileType, fileSize, filePath, uploaderId, createdAt
+      </doc>
+      <doc path="docs/ux-design-specification.md" title="UX设计规范" section="AttachmentPanel">
+        附件面板组件规范，支持下载、预览、删除，基于 Upload + List + 图标预览
+      </doc>
+      <doc path="docs/sprint-artifacts/5-2-upload-feedback-materials.md" title="Story 5.2 Dev Notes" section="Dev Agent Record">
+        FileModule已建立，Attachment模型已定义，文件存储路径规范，AttachmentService已有方法，前端AttachmentUploader已创建
+      </doc>
+    </docs>
+
+    <code>
+      <file path="apps/api/src/modules/file/file.controller.ts" kind="controller" symbol="FileController" lines="1-37" reason="需扩展：添加下载和预览端点">
+        现有下载端点实现，需要添加权限校验和预览端点
+      </file>
+      <file path="apps/api/src/modules/file/attachment.service.ts" kind="service" symbol="AttachmentService" lines="1-108" reason="需扩展：添加downloadById/previewById/checkAccess方法">
+        已有方法：create, createMany, findById, findByComplaintId, getTotalSize, delete
+      </file>
+      <file path="apps/api/src/modules/file/file-storage.service.ts" kind="service" symbol="FileStorageService" reason="复用：文件读取和路径处理">
+        提供readFile方法用于读取文件内容
+      </file>
+      <file path="apps/api/src/modules/file/file.module.ts" kind="module" symbol="FileModule" reason="模块注册">
+        文件模块定义，导出服务
+      </file>
+      <file path="apps/web/src/components/business/AttachmentUploader.tsx" kind="component" symbol="AttachmentUploader" lines="1-165" reason="复用：MIME类型定义、文件大小格式化函数、文件图标逻辑">
+        ALLOWED_MIME_TYPES列表，formatFileSize函数
+      </file>
+      <file path="apps/web/src/pages/complaint/components/detail/ComplaintAttachmentList.tsx" kind="component" symbol="ComplaintAttachmentList" lines="1-141" reason="需重构：已有基础附件列表，需增强预览功能">
+        已有图片Image.PreviewGroup、音频audio元素、文档下载，需整合优化
+      </file>
+      <file path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="component" symbol="ComplaintDetailDrawer" lines="1-253" reason="集成点：附件列表展示位置">
+        投诉详情抽屉，已集成ComplaintAttachmentList
+      </file>
+      <file path="apps/web/src/services/complaint.ts" kind="service" lines="1-186" reason="参考：API调用模式">
+        已有API调用模式，toApiError错误处理
+      </file>
+      <file path="packages/shared/src/types/complaint.ts" kind="types" symbol="Attachment" lines="32-43" reason="类型定义">
+        Attachment接口：downloadUrl, previewUrl字段
+      </file>
+    </code>
+
+    <dependencies>
+      <backend framework="NestJS 11.x" runtime="Node.js 22 LTS">
+        <package name="@nestjs/common" version="^11.0.1" />
+        <package name="@nestjs/core" version="^11.0.1" />
+        <package name="@prisma/client" version="^7.0.1" />
+        <package name="class-validator" version="^0.14.3" />
+        <package name="class-transformer" version="^0.5.1" />
+        <package name="uuid" version="^13.0.0" />
+      </backend>
+      <frontend framework="React 19.x" bundler="Vite 7.x">
+        <package name="antd" version="^6.0.0" />
+        <package name="@ant-design/icons" version="^6.1.0" />
+        <package name="axios" version="^1.13.2" />
+        <package name="react-router-dom" version="^7.0.2" />
+        <package name="zustand" version="^5.0.8" />
+      </frontend>
+      <testing>
+        <backend>
+          <package name="jest" version="^30.0.0" />
+          <package name="@nestjs/testing" version="^11.0.1" />
+        </backend>
+        <frontend>
+          <package name="vitest" version="^4.0.14" />
+          <package name="@testing-library/react" version="^16.3.0" />
+        </frontend>
+      </testing>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="security" source="docs/architecture/security-architecture.md">
+      附件访问权限必须通过关联的投诉记录校验。市局用户可访问所有，分县局仅本单位相关，移交部门仅移交给本部门的投诉附件
+    </constraint>
+    <constraint type="security" source="AC10">
+      非授权访问返回404而非403，隐藏资源存在性
+    </constraint>
+    <constraint type="performance" source="Dev Notes">
+      使用NestJS StreamableFile返回文件流，避免将整个文件加载到内存
+    </constraint>
+    <constraint type="pattern" source="existing code">
+      API响应格式统一使用 ApiResponse 包装
+    </constraint>
+    <constraint type="pattern" source="existing code">
+      错误处理使用 NotFoundException/ForbiddenException
+    </constraint>
+    <constraint type="ux" source="docs/ux-design-specification.md">
+      使用 Ant Design 组件风格，警务深蓝主色 #1E3A5F
+    </constraint>
+    <constraint type="file-limit" source="CLAUDE.md">
+      TypeScript文件不超过200行
+    </constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="GET /api/attachments/:id/download" kind="REST endpoint">
+      <signature>GET /api/attachments/:id/download</signature>
+      <auth>JwtAuthGuard</auth>
+      <response>文件流 (application/octet-stream)</response>
+      <headers>Content-Disposition: attachment; filename="原始文件名"</headers>
+      <path>apps/api/src/modules/file/file.controller.ts</path>
+    </interface>
+    <interface name="GET /api/attachments/:id/preview" kind="REST endpoint">
+      <signature>GET /api/attachments/:id/preview</signature>
+      <auth>JwtAuthGuard</auth>
+      <response>文件流 (对应MIME类型)</response>
+      <headers>Content-Disposition: inline</headers>
+      <path>apps/api/src/modules/file/file.controller.ts</path>
+    </interface>
+    <interface name="AttachmentService.checkAccess" kind="method">
+      <signature>checkAccess(attachmentId: string, user: TenantContext): Promise&lt;boolean&gt;</signature>
+      <description>校验用户对附件的访问权限</description>
+      <path>apps/api/src/modules/file/attachment.service.ts</path>
+    </interface>
+    <interface name="AttachmentService.downloadById" kind="method">
+      <signature>downloadById(id: string, user: TenantContext): Promise&lt;{stream: Buffer, attachment: Attachment}&gt;</signature>
+      <description>获取附件文件流和元数据（含权限校验）</description>
+      <path>apps/api/src/modules/file/attachment.service.ts</path>
+    </interface>
+    <interface name="AttachmentService.previewById" kind="method">
+      <signature>previewById(id: string, user: TenantContext): Promise&lt;{stream: Buffer, attachment: Attachment}&gt;</signature>
+      <description>获取附件文件流用于预览（含权限校验）</description>
+      <path>apps/api/src/modules/file/attachment.service.ts</path>
+    </interface>
+    <interface name="Attachment" kind="TypeScript interface">
+      <signature>interface Attachment { id, fileName, fileType, fileSize, filePath, uploaderId, createdAt, uploadedAt, downloadUrl, previewUrl? }</signature>
+      <path>packages/shared/src/types/complaint.ts</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用Jest测试框架，NestJS Testing模块提供依赖注入。前端使用Vitest + @testing-library/react。
+      测试文件与源文件同级或在__tests__目录。命名规范：*.spec.ts (后端)，*.test.tsx (前端)。
+      uuid ESM模块已通过mock解决兼容性问题。
+    </standards>
+    <locations>
+      <location pattern="apps/api/src/**/*.spec.ts" type="backend unit" />
+      <location pattern="apps/web/src/**/*.test.tsx" type="frontend unit" />
+      <location pattern="apps/web/src/**/__tests__/*.test.tsx" type="frontend unit" />
+    </locations>
+    <ideas>
+      <idea ac="7,10" title="权限校验测试">
+        测试市局用户可访问所有附件，分县局用户仅能访问本单位投诉附件，跨单位返回NotFoundException
+      </idea>
+      <idea ac="8" title="下载端点测试">
+        测试下载API返回正确的Content-Type和Content-Disposition: attachment
+      </idea>
+      <idea ac="9" title="预览端点测试">
+        测试预览API返回正确的Content-Type和Content-Disposition: inline
+      </idea>
+      <idea ac="2" title="图片预览组件测试">
+        测试图片附件渲染Image.PreviewGroup，点击打开预览
+      </idea>
+      <idea ac="4" title="音频播放器测试">
+        测试音频附件渲染播放器，播放/暂停/进度条功能
+      </idea>
+      <idea ac="5" title="文档下载测试">
+        测试Word/Excel附件点击触发下载
+      </idea>
+    </ideas>
+  </tests>
+</story-context>

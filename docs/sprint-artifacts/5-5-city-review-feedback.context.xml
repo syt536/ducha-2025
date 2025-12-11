@@ -1,0 +1,318 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>5</epicId>
+    <storyId>5</storyId>
+    <title>市局审核反馈</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-08</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/5-5-city-review-feedback.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>审核分县局提交的反馈材料,判断是否充分</iWant>
+    <soThat>决定通过或退回重办</soThat>
+    <tasks>
+### Task 1: 后端服务 - ReviewService 方法实现 (AC: 4, 5, 6, 8)
+- 1.1 在 complaint.service.ts 添加 review 方法
+- 1.2 实现审核通过逻辑 (FEEDBACK_SUBMITTED → REVIEW_APPROVED)
+- 1.3 实现退回重办逻辑 (FEEDBACK_SUBMITTED → RETURNED)
+- 1.4 集成 NotificationService 发送退回通知
+
+### Task 2: 后端控制器 - Review 端点 (AC: 8, 9, 10)
+- 2.1 在 complaint.controller.ts 添加审核端点 PUT /:id/review
+- 2.2 创建 DTO: ReviewComplaintDto (approved, comment, returnReason)
+- 2.3 添加状态校验 (只允许 FEEDBACK_SUBMITTED 状态)
+
+### Task 3: 后端单元测试 (AC: 4, 5, 6, 9, 10)
+- 3.1 创建 review 方法测试用例 (通过/退回/验证/权限)
+
+### Task 4: 前端API服务扩展 (AC: 8)
+- 4.1 在 services/complaint.ts 添加 review 方法
+
+### Task 5: 前端审核组件 (AC: 2, 3, 4, 5)
+- 5.1 创建 ReviewPanel.tsx (左右分栏布局)
+- 5.2 创建 ReturnReasonModal.tsx (退回原因弹窗)
+
+### Task 6: 前端投诉详情页集成 (AC: 1, 2, 3, 11)
+- 6.1 在 ComplaintDetailDrawer.tsx 集成 ReviewPanel
+- 6.2 在流转历史显示审核记录
+
+### Task 7: 前端状态更新 (AC: 4, 5, 7)
+- 7.1 确认 ComplaintStatusTag 包含 REVIEW_APPROVED 和 RETURNED 状态
+- 7.2 审核/退回成功后刷新详���和列表
+
+### Task 8: 前端组件测试 (AC: 3, 5)
+- 8.1 创建 ReviewPanel.test.tsx 骨架
+- 8.2 创建 ReturnReasonModal.test.tsx 骨架
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+1. **AC1: 待审核列表入口** - 市局用户可通过状态筛选查看"已反馈"状态的投诉
+2. **AC2: 审核详情页布局** - 显示左右分栏(原始投诉+反馈内容+附件+关键指标)
+3. **AC3: 审核操作区显示** - 显示审核意见文本域、"审核通过"和"退回重办"按钮
+4. **AC4: 审核通过操作** - 状态更新为REVIEW_APPROVED,记录WorkflowLog
+5. **AC5: 退回重办操作** - 退回原因必填(最少10字),状态更新为RETURNED
+6. **AC6: 退回通知** - 向分县局发送站内通知"反馈已退回:{退回原因}"
+7. **AC7: 退回后状态流转** - RETURNED → PROCESSING → FEEDBACK_SUBMITTED可重复审核
+8. **AC8: API契约** - PUT /api/complaints/:id/review,RequestBody: {approved, comment?, returnReason?}
+9. **AC9: 权限控制** - 非市局用户调用审核API返回403 Forbidden
+10. **AC10: 数据隔离校验** - 投诉ID不存在或状态不是"已反馈"返回400/404
+11. **AC11: 审核历史查看** - 流转历史显示审核记录(时间/人/结果/意见)
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <!-- PRD功能需求 -->
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR53-FR57">
+        审核与退回流程: FR53(审核反馈), FR54(审核通过), FR55(退回重办), FR56(退回后重新办理), FR57(退回通知)
+      </doc>
+
+      <!-- Epic定义 -->
+      <doc path="docs/epics/epic-5-投诉办理与审核.md" title="Epic 5: 投诉办理与审核" section="Story 5.5">
+        市局审核反馈story定义,包含左右分栏布局设计、退回原因必填(10字)、审核通过/退回操作
+      </doc>
+
+      <!-- UX设计规范 -->
+      <doc path="docs/ux-design-specification.md" title="UX设计规范" section="5.1.3 市局审核反馈用户路径">
+        审核界面布局: 左右分栏对比原始投诉和反馈内容,退回按钮Danger样式,办理时长和超期指标突出显示
+      </doc>
+
+      <!-- 架构设计 -->
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="状态转换规则">
+        状态机: FEEDBACK_SUBMITTED → REVIEW_APPROVED(审核通过) | RETURNED(退回),RETURNED → PROCESSING(重新办理)
+      </doc>
+
+      <doc path="docs/architecture/api-contracts.md" title="API Contracts" section="核心API端点">
+        PUT /complaints/:id/review - 审核反馈,权限: 市局角色,RequestBody: {approved, comment?, returnReason?}
+      </doc>
+    </docs>
+
+    <code>
+      <!-- 后端服务层 -->
+      <file path="apps/api/src/modules/complaint/complaint.service.ts" kind="service" symbol="ComplaintService" lines="1-100">
+        投诉服务主入口,委托查询/工作流/派发功能给专门服务,需添加review方法
+      </file>
+
+      <file path="apps/api/src/modules/complaint/complaint-workflow.service.ts" kind="service">
+        工作流服务,处理状态转换,参考其中的accept/dispatch/feedback等方法实现review方法
+      </file>
+
+      <!-- 后端控制器 -->
+      <file path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" lines="1-100">
+        投诉控制器,包含创建/查询/派发等端点,需添加PUT /:id/review审核端点
+      </file>
+
+      <!-- 通知服务 -->
+      <file path="apps/api/src/modules/notification/notification.service.ts" kind="service">
+        通知服务,退回时需发送站内通知给分县局用户
+      </file>
+
+      <!-- 延期审批参考组件 -->
+      <file path="apps/web/src/components/business/complaint/ExtensionReviewCard.tsx" kind="component" lines="1-80">
+        延期审批卡片,使用Descriptions展示信息+同意/拒绝按钮+拒绝原因Modal,可作为ReviewPanel设计参考
+      </file>
+
+      <!-- 前端详情页 -->
+      <file path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="page">
+        投诉详情抽屉,需集成ReviewPanel组件(当状态为FEEDBACK_SUBMITTED且用户为市局角色时显示)
+      </file>
+    </code>
+
+    <dependencies>
+      <backend>
+        <framework>NestJS 11.0.1</framework>
+        <orm>Prisma 7.0.1</orm>
+        <validation>class-validator 0.14.3, class-transformer 0.5.1</validation>
+        <testing>Jest 30.0.0</testing>
+        <utilities>date-fns 4.1.0, uuid 13.0.0, bcrypt 6.0.0</utilities>
+      </backend>
+
+      <frontend>
+        <framework>React 19.2.0, React Router 7.0.2</framework>
+        <ui>Ant Design 6.0.0, @ant-design/icons 6.1.0</ui>
+        <state>Zustand 5.0.8</state>
+        <http>Axios 1.13.2</http>
+        <utilities>dayjs 1.11.19</utilities>
+        <testing>Vitest 4.0.14, @testing-library/react 16.3.0</testing>
+      </frontend>
+
+      <shared>
+        <package>@minyisuqiu/shared (workspace)</package>
+      </shared>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <!-- 状态转换约束 -->
+    <constraint type="state-machine">
+      审核操作仅对FEEDBACK_SUBMITTED状态投诉有效,否则返回400错误
+    </constraint>
+
+    <!-- 权限约束 -->
+    <constraint type="rbac">
+      审核操作仅限市局角色(CITY_ADMIN, CITY_OPERATOR),使用@Roles装饰器强制执行
+    </constraint>
+
+    <!-- 表单验证约束 -->
+    <constraint type="validation">
+      - 审核意见: 可选,最多500字 (@IsOptional, @MaxLength(500))
+      - 退回原因: approved=false时必填,最少10字 (@ValidateIf, @MinLength(10))
+    </constraint>
+
+    <!-- 事务一致性约束 -->
+    <constraint type="transaction">
+      审核操作必须在Serializable事务隔离级别中执行,确保状态更新、WorkflowLog记录、通知发送的原子性
+    </constraint>
+
+    <!-- 通知约束 -->
+    <constraint type="notification">
+      退回时必须向分县局发送通知,审核通过暂不发送通知(留待办结时统一通知)
+    </constraint>
+
+    <!-- 架构约束 -->
+    <constraint type="architecture">
+      - Service层负责业务逻辑,Controller层仅负责请求验证和响应
+      - 每个文件不超过200行(TypeScript)
+      - 委托模式: ComplaintService委托给ComplaintWorkflowService处理状态转换
+    </constraint>
+
+    <!-- UX交互约束 -->
+    <constraint type="ux">
+      - 左右分栏布局展示原始投诉和反馈内容
+      - 退回按钮使用Danger样式(红色)
+      - 退回原因弹窗Modal,必填验证
+    </constraint>
+  </constraints>
+
+  <interfaces>
+    <!-- 后端API接口 -->
+    <api name="PUT /api/complaints/:id/review" kind="REST">
+      <signature>
+        PUT /api/complaints/:id/review
+        Headers: Authorization: Bearer {token}
+        RequestBody: ReviewComplaintDto {
+          approved: boolean;
+          comment?: string;  // 审核意见,可选,最多500字
+          returnReason?: string;  // 退回原因,approved=false时必填,最少10字
+        }
+      </signature>
+      <response>
+        200 OK: { success: true, data: Complaint, message: "审核通过" | "已退回" }
+        400 Bad Request: 状态不是FEEDBACK_SUBMITTED或验证失败
+        403 Forbidden: 非市局用户
+        404 Not Found: 投诉ID不存在
+      </response>
+    </api>
+
+    <!-- 前端API服务接口 -->
+    <function name="reviewComplaint" kind="API Service">
+      <signature>
+        reviewComplaint(id: string, data: ReviewComplaintDto): Promise&lt;ApiResponse&lt;Complaint&gt;&gt;
+      </signature>
+      <location>apps/web/src/services/complaint.ts</location>
+    </function>
+
+    <!-- DTO接口 -->
+    <interface name="ReviewComplaintDto" kind="DTO">
+      <signature>
+        class ReviewComplaintDto {
+          @IsBoolean() approved: boolean;
+          @IsOptional() @MaxLength(500) comment?: string;
+          @ValidateIf(o => !o.approved) @MinLength(10) returnReason?: string;
+        }
+      </signature>
+      <location>apps/api/src/modules/complaint/dto/review.dto.ts (新建)</location>
+    </interface>
+
+    <!-- 前端组件接口 -->
+    <component name="ReviewPanel" kind="Component">
+      <signature>
+        interface ReviewPanelProps {
+          complaint: Complaint;
+          onSuccess: () => void;
+        }
+      </signature>
+      <location>apps/web/src/components/business/complaint/ReviewPanel.tsx (新建)</location>
+    </component>
+
+    <component name="ReturnReasonModal" kind="Component">
+      <signature>
+        interface ReturnReasonModalProps {
+          visible: boolean;
+          onConfirm: (reason: string) => Promise&lt;void&gt;;
+          onCancel: () => void;
+        }
+      </signature>
+      <location>apps/web/src/components/business/complaint/ReturnReasonModal.tsx (新建)</location>
+    </component>
+  </interfaces>
+
+  <tests>
+    <standards>
+      - 后端: Jest单元测试,覆盖Service和Controller层
+      - 前端: Vitest组件测试(当前环境有问题,先创建骨架)
+      - 测试策略: 参考Story 5-4 ExtensionService的21个测试用例覆盖级别
+      - 测试场景: 正常情况、边界情况、错误情况、权限控制
+    </standards>
+
+    <locations>
+      - apps/api/src/modules/complaint/**/*.spec.ts (后端单元测试)
+      - apps/web/src/components/business/complaint/__tests__/*.test.tsx (前端组件测试)
+    </locations>
+
+    <ideas>
+      <!-- AC4: 审核通过操作 -->
+      <test ac="AC4">
+        Test: 审核通过 - 正常情况
+        Given: 投诉状态为FEEDBACK_SUBMITTED,市局用户调用review API
+        When: approved=true, comment="材料齐全"
+        Then: 状态更新为REVIEW_APPROVED, 记录WorkflowLog(action: REVIEW_APPROVE), 返回200
+      </test>
+
+      <!-- AC5: 退回重办操作 -->
+      <test ac="AC5">
+        Test: 退回重办 - 正常情况
+        Given: 投诉状态为FEEDBACK_SUBMITTED,市局用户调用review API
+        When: approved=false, returnReason="证据材料不足,请补充现场照片"
+        Then: 状态更新为RETURNED, 记录WorkflowLog(action: RETURN), 返回200
+      </test>
+
+      <test ac="AC5">
+        Test: 退回原因验证 - 少于10字
+        When: approved=false, returnReason="不合格"(4字)
+        Then: 返回400, error="退回原因至少10字"
+      </test>
+
+      <!-- AC6: 退回通知 -->
+      <test ac="AC6">
+        Test: 退回时发送通知
+        When: approved=false, returnReason="材料不足"
+        Then: NotificationService.send被调用,通知内容包含退回原因
+      </test>
+
+      <!-- AC9: 权限控制 -->
+      <test ac="AC9">
+        Test: 非市局用户调用审核API
+        Given: 分县局用户(DISTRICT_HANDLER)尝试调用review API
+        Then: 返回403 Forbidden, error="无权限执行此操作"
+      </test>
+
+      <!-- AC10: 数据隔离校验 -->
+      <test ac="AC10">
+        Test: 状态不是FEEDBACK_SUBMITTED
+        Given: 投诉状态为PROCESSING
+        When: 市局用户调用review API
+        Then: 返回400 Bad Request, error="投诉状态必须为已反馈才能审核"
+      </test>
+
+      <test ac="AC10">
+        Test: 投诉ID不存在
+        When: 调用review API with id="non-existent-id"
+        Then: 返回404 Not Found
+      </test>
+    </ideas>
+  </tests>
+</story-context>

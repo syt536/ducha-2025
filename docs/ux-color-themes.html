@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>鞍山市公安局民意感知中心 - 色彩主题方案</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f5f5;
+            padding: 40px 20px;
+            line-height: 1.6;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            color: #1a1a1a;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .themes-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 1200px) {
+            .themes-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .theme-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        .theme-header {
+            padding: 24px;
+            color: white;
+        }
+
+        .theme-header h2 {
+            font-size: 22px;
+            margin-bottom: 8px;
+        }
+
+        .theme-header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .theme-body {
+            padding: 24px;
+        }
+
+        /* 色板展示 */
+        .color-palette {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .color-swatch {
+            text-align: center;
+        }
+
+        .color-swatch .swatch {
+            width: 60px;
+            height: 60px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .color-swatch .label {
+            font-size: 11px;
+            color: #666;
+        }
+
+        .color-swatch .hex {
+            font-size: 10px;
+            color: #999;
+            font-family: monospace;
+        }
+
+        /* 组件预览 */
+        .components-preview {
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        .components-preview h3 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 16px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .btn-primary {
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-success {
+            color: white;
+        }
+
+        .btn-warning {
+            color: white;
+        }
+
+        .btn-danger {
+            color: white;
+        }
+
+        /* 状态标签 */
+        .tags-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        /* 卡片预览 */
+        .stat-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-card .number {
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .stat-card .label {
+            font-size: 12px;
+            color: rgba(255,255,255,0.85);
+            margin-top: 4px;
+        }
+
+        /* 表格预览 */
+        .table-preview {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+
+        .table-preview th {
+            text-align: left;
+            padding: 10px 12px;
+            color: white;
+            font-weight: 500;
+        }
+
+        .table-preview td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .table-preview tr:hover td {
+            background: #f9f9f9;
+        }
+
+        /* 导航预览 */
+        .nav-preview {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .nav-item {
+            padding: 8px 16px;
+            color: rgba(255,255,255,0.7);
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover {
+            color: white;
+            background: rgba(255,255,255,0.1);
+        }
+
+        .nav-item.active {
+            color: white;
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* 适用场景 */
+        .use-cases {
+            background: #f9f9f9;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .use-cases h4 {
+            font-size: 13px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .use-cases ul {
+            list-style: none;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .use-cases li {
+            padding: 4px 0;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .use-cases li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #10b981;
+        }
+
+        /* 推荐标记 */
+        .recommended {
+            position: relative;
+        }
+
+        .recommended::after {
+            content: "推荐";
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ff6b00;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* 选择说明 */
+        .selection-guide {
+            max-width: 1400px;
+            margin: 40px auto 0;
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        .selection-guide h3 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .guide-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .guide-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .guide-item {
+            text-align: center;
+            padding: 20px;
+            border-radius: 8px;
+            background: #f9f9f9;
+        }
+
+        .guide-item .number {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            margin: 0 auto 12px;
+        }
+
+        .guide-item h4 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .guide-item p {
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>鞍山市公安局民意感知中心 - 色彩主题方案</h1>
+        <p>请在以下4个公安特色色彩主题中选择最符合您期望的方案</p>
+    </div>
+
+    <div class="themes-container">
+        <!-- 主题1：庄重警务蓝 -->
+        <div class="theme-card recommended">
+            <div class="theme-header" style="background: linear-gradient(135deg, #1e3a5f 0%, #2c4a6e 100%);">
+                <h2>方案一：庄重警务蓝</h2>
+                <p>深邃稳重，体现公安权威与公信力</p>
+            </div>
+            <div class="theme-body">
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #1e3a5f;"></div>
+                        <div class="label">主色</div>
+                        <div class="hex">#1E3A5F</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #3b5998;"></div>
+                        <div class="label">次要色</div>
+                        <div class="hex">#3B5998</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #10b981;"></div>
+                        <div class="label">成功</div>
+                        <div class="hex">#10B981</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #f59e0b;"></div>
+                        <div class="label">警告</div>
+                        <div class="hex">#F59E0B</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #ef4444;"></div>
+                        <div class="label">错误</div>
+                        <div class="hex">#EF4444</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #64748b;"></div>
+                        <div class="label">中性</div>
+                        <div class="hex">#64748B</div>
+                    </div>
+                </div>
+
+                <div class="components-preview">
+                    <h3>组件预览</h3>
+
+                    <div class="nav-preview" style="background: #1e3a5f;">
+                        <div class="nav-item active">首页</div>
+                        <div class="nav-item">投诉登记</div>
+                        <div class="nav-item">派发管理</div>
+                        <div class="nav-item">统计分析</div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" style="background: #1e3a5f;">登记投诉</button>
+                        <button class="btn btn-primary" style="background: #3b5998;">派发</button>
+                        <button class="btn btn-success" style="background: #10b981;">审核通过</button>
+                        <button class="btn btn-warning" style="background: #f59e0b;">退回</button>
+                        <button class="btn btn-danger" style="background: #ef4444;">删除</button>
+                    </div>
+
+                    <div class="tags-group">
+                        <span class="tag" style="background: #dbeafe; color: #1e3a5f;">待受理</span>
+                        <span class="tag" style="background: #fef3c7; color: #92400e;">即将超期</span>
+                        <span class="tag" style="background: #fee2e2; color: #991b1b;">已超期</span>
+                        <span class="tag" style="background: #d1fae5; color: #065f46;">已办结</span>
+                    </div>
+
+                    <div class="stat-cards">
+                        <div class="stat-card" style="background: #1e3a5f;">
+                            <div class="number">128</div>
+                            <div class="label">本月投诉</div>
+                        </div>
+                        <div class="stat-card" style="background: #f59e0b;">
+                            <div class="number">12</div>
+                            <div class="label">即将超期</div>
+                        </div>
+                        <div class="stat-card" style="background: #10b981;">
+                            <div class="number">96%</div>
+                            <div class="label">满意率</div>
+                        </div>
+                    </div>
+
+                    <table class="table-preview">
+                        <thead>
+                            <tr style="background: #1e3a5f;">
+                                <th>投诉编号</th>
+                                <th>投诉类型</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>TS2025001128</td>
+                                <td>执法办案</td>
+                                <td><span class="tag" style="background: #dbeafe; color: #1e3a5f;">办理中</span></td>
+                            </tr>
+                            <tr>
+                                <td>TS2025001127</td>
+                                <td>交通管理</td>
+                                <td><span class="tag" style="background: #d1fae5; color: #065f46;">已办结</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="use-cases">
+                    <h4>适用场景</h4>
+                    <ul>
+                        <li>需要体现公安权威和庄重感</li>
+                        <li>传统政务风格偏好</li>
+                        <li>领导汇报场景需要正式感</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主题2：科技智慧蓝 -->
+        <div class="theme-card">
+            <div class="theme-header" style="background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);">
+                <h2>方案二：科技智慧蓝</h2>
+                <p>明亮现代，展现智慧警务科技感</p>
+            </div>
+            <div class="theme-body">
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #1d4ed8;"></div>
+                        <div class="label">主色</div>
+                        <div class="hex">#1D4ED8</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #3b82f6;"></div>
+                        <div class="label">次要色</div>
+                        <div class="hex">#3B82F6</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #22c55e;"></div>
+                        <div class="label">成功</div>
+                        <div class="hex">#22C55E</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #eab308;"></div>
+                        <div class="label">警告</div>
+                        <div class="hex">#EAB308</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #ef4444;"></div>
+                        <div class="label">错误</div>
+                        <div class="hex">#EF4444</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #6b7280;"></div>
+                        <div class="label">中性</div>
+                        <div class="hex">#6B7280</div>
+                    </div>
+                </div>
+
+                <div class="components-preview">
+                    <h3>组件预览</h3>
+
+                    <div class="nav-preview" style="background: #1d4ed8;">
+                        <div class="nav-item active">首页</div>
+                        <div class="nav-item">投诉登记</div>
+                        <div class="nav-item">派发管理</div>
+                        <div class="nav-item">统计分析</div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" style="background: #1d4ed8;">登记投诉</button>
+                        <button class="btn btn-primary" style="background: #3b82f6;">派发</button>
+                        <button class="btn btn-success" style="background: #22c55e;">审核通过</button>
+                        <button class="btn btn-warning" style="background: #eab308;">退回</button>
+                        <button class="btn btn-danger" style="background: #ef4444;">删除</button>
+                    </div>
+
+                    <div class="tags-group">
+                        <span class="tag" style="background: #dbeafe; color: #1d4ed8;">待受理</span>
+                        <span class="tag" style="background: #fef9c3; color: #854d0e;">即将超期</span>
+                        <span class="tag" style="background: #fee2e2; color: #991b1b;">已超期</span>
+                        <span class="tag" style="background: #dcfce7; color: #166534;">已办结</span>
+                    </div>
+
+                    <div class="stat-cards">
+                        <div class="stat-card" style="background: #1d4ed8;">
+                            <div class="number">128</div>
+                            <div class="label">本月投诉</div>
+                        </div>
+                        <div class="stat-card" style="background: #eab308;">
+                            <div class="number">12</div>
+                            <div class="label">即将超期</div>
+                        </div>
+                        <div class="stat-card" style="background: #22c55e;">
+                            <div class="number">96%</div>
+                            <div class="label">满意率</div>
+                        </div>
+                    </div>
+
+                    <table class="table-preview">
+                        <thead>
+                            <tr style="background: #1d4ed8;">
+                                <th>投诉编号</th>
+                                <th>投诉类型</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>TS2025001128</td>
+                                <td>执法办案</td>
+                                <td><span class="tag" style="background: #dbeafe; color: #1d4ed8;">办理中</span></td>
+                            </tr>
+                            <tr>
+                                <td>TS2025001127</td>
+                                <td>交通管理</td>
+                                <td><span class="tag" style="background: #dcfce7; color: #166534;">已办结</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="use-cases">
+                    <h4>适用场景</h4>
+                    <ul>
+                        <li>强调智慧警务、数字化转型</li>
+                        <li>现代化、科技感定位</li>
+                        <li>与其他政务系统风格统一</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主题3：专业政务蓝 -->
+        <div class="theme-card">
+            <div class="theme-header" style="background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%);">
+                <h2>方案三：专业政务蓝</h2>
+                <p>清爽专业，平衡权威与亲和力</p>
+            </div>
+            <div class="theme-body">
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #0369a1;"></div>
+                        <div class="label">主色</div>
+                        <div class="hex">#0369A1</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #0ea5e9;"></div>
+                        <div class="label">次要色</div>
+                        <div class="hex">#0EA5E9</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #059669;"></div>
+                        <div class="label">成功</div>
+                        <div class="hex">#059669</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #d97706;"></div>
+                        <div class="label">警告</div>
+                        <div class="hex">#D97706</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #dc2626;"></div>
+                        <div class="label">错误</div>
+                        <div class="hex">#DC2626</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #71717a;"></div>
+                        <div class="label">中性</div>
+                        <div class="hex">#71717A</div>
+                    </div>
+                </div>
+
+                <div class="components-preview">
+                    <h3>组件预览</h3>
+
+                    <div class="nav-preview" style="background: #0369a1;">
+                        <div class="nav-item active">首页</div>
+                        <div class="nav-item">投诉登记</div>
+                        <div class="nav-item">派发管理</div>
+                        <div class="nav-item">统计分析</div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" style="background: #0369a1;">登记投诉</button>
+                        <button class="btn btn-primary" style="background: #0ea5e9;">派发</button>
+                        <button class="btn btn-success" style="background: #059669;">审核通过</button>
+                        <button class="btn btn-warning" style="background: #d97706;">退回</button>
+                        <button class="btn btn-danger" style="background: #dc2626;">删除</button>
+                    </div>
+
+                    <div class="tags-group">
+                        <span class="tag" style="background: #e0f2fe; color: #0369a1;">待受理</span>
+                        <span class="tag" style="background: #ffedd5; color: #9a3412;">即将超期</span>
+                        <span class="tag" style="background: #fecaca; color: #991b1b;">已超期</span>
+                        <span class="tag" style="background: #d1fae5; color: #065f46;">已办结</span>
+                    </div>
+
+                    <div class="stat-cards">
+                        <div class="stat-card" style="background: #0369a1;">
+                            <div class="number">128</div>
+                            <div class="label">本月投诉</div>
+                        </div>
+                        <div class="stat-card" style="background: #d97706;">
+                            <div class="number">12</div>
+                            <div class="label">即将超期</div>
+                        </div>
+                        <div class="stat-card" style="background: #059669;">
+                            <div class="number">96%</div>
+                            <div class="label">满意率</div>
+                        </div>
+                    </div>
+
+                    <table class="table-preview">
+                        <thead>
+                            <tr style="background: #0369a1;">
+                                <th>投诉编号</th>
+                                <th>投诉类型</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>TS2025001128</td>
+                                <td>执法办案</td>
+                                <td><span class="tag" style="background: #e0f2fe; color: #0369a1;">办理中</span></td>
+                            </tr>
+                            <tr>
+                                <td>TS2025001127</td>
+                                <td>交通管理</td>
+                                <td><span class="tag" style="background: #d1fae5; color: #065f46;">已办结</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="use-cases">
+                    <h4>适用场景</h4>
+                    <ul>
+                        <li>日常办公使用，眼睛不易疲劳</li>
+                        <li>专业但不沉闷</li>
+                        <li>符合大众对政务系统的期望</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主题4：藏青稳重蓝 -->
+        <div class="theme-card">
+            <div class="theme-header" style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%);">
+                <h2>方案四：藏青稳重蓝</h2>
+                <p>深沉内敛，彰显低调专业</p>
+            </div>
+            <div class="theme-body">
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #1e293b;"></div>
+                        <div class="label">主色</div>
+                        <div class="hex">#1E293B</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #475569;"></div>
+                        <div class="label">次要色</div>
+                        <div class="hex">#475569</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #16a34a;"></div>
+                        <div class="label">成功</div>
+                        <div class="hex">#16A34A</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #ca8a04;"></div>
+                        <div class="label">警告</div>
+                        <div class="hex">#CA8A04</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #dc2626;"></div>
+                        <div class="label">错误</div>
+                        <div class="hex">#DC2626</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="swatch" style="background: #94a3b8;"></div>
+                        <div class="label">中性</div>
+                        <div class="hex">#94A3B8</div>
+                    </div>
+                </div>
+
+                <div class="components-preview">
+                    <h3>组件预览</h3>
+
+                    <div class="nav-preview" style="background: #1e293b;">
+                        <div class="nav-item active">首页</div>
+                        <div class="nav-item">投诉登记</div>
+                        <div class="nav-item">派发管理</div>
+                        <div class="nav-item">统计分析</div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" style="background: #1e293b;">登记投诉</button>
+                        <button class="btn btn-primary" style="background: #475569;">派发</button>
+                        <button class="btn btn-success" style="background: #16a34a;">审核通过</button>
+                        <button class="btn btn-warning" style="background: #ca8a04;">退回</button>
+                        <button class="btn btn-danger" style="background: #dc2626;">删除</button>
+                    </div>
+
+                    <div class="tags-group">
+                        <span class="tag" style="background: #e2e8f0; color: #1e293b;">待受理</span>
+                        <span class="tag" style="background: #fef3c7; color: #92400e;">即将超期</span>
+                        <span class="tag" style="background: #fecaca; color: #991b1b;">已超期</span>
+                        <span class="tag" style="background: #bbf7d0; color: #166534;">已办结</span>
+                    </div>
+
+                    <div class="stat-cards">
+                        <div class="stat-card" style="background: #1e293b;">
+                            <div class="number">128</div>
+                            <div class="label">本月投诉</div>
+                        </div>
+                        <div class="stat-card" style="background: #ca8a04;">
+                            <div class="number">12</div>
+                            <div class="label">即将超期</div>
+                        </div>
+                        <div class="stat-card" style="background: #16a34a;">
+                            <div class="number">96%</div>
+                            <div class="label">满意率</div>
+                        </div>
+                    </div>
+
+                    <table class="table-preview">
+                        <thead>
+                            <tr style="background: #1e293b;">
+                                <th>投诉编号</th>
+                                <th>投诉类型</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>TS2025001128</td>
+                                <td>执法办案</td>
+                                <td><span class="tag" style="background: #e2e8f0; color: #1e293b;">办理中</span></td>
+                            </tr>
+                            <tr>
+                                <td>TS2025001127</td>
+                                <td>交通管理</td>
+                                <td><span class="tag" style="background: #bbf7d0; color: #166534;">已办结</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="use-cases">
+                    <h4>适用场景</h4>
+                    <ul>
+                        <li>偏好深色沉稳风格</li>
+                        <li>减少视觉刺激，长时间使用</li>
+                        <li>强调内敛专业的形象</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="selection-guide">
+        <h3>如何选择？</h3>
+        <div class="guide-grid">
+            <div class="guide-item">
+                <div class="number" style="background: #1e3a5f;">1</div>
+                <h4>庄重警务蓝</h4>
+                <p>体现公安权威<br>传统正式风格<br><strong>推荐首选</strong></p>
+            </div>
+            <div class="guide-item">
+                <div class="number" style="background: #1d4ed8;">2</div>
+                <h4>科技智慧蓝</h4>
+                <p>强调智慧警务<br>现代科技感</p>
+            </div>
+            <div class="guide-item">
+                <div class="number" style="background: #0369a1;">3</div>
+                <h4>专业政务蓝</h4>
+                <p>清爽不沉闷<br>日常办公舒适</p>
+            </div>
+            <div class="guide-item">
+                <div class="number" style="background: #1e293b;">4</div>
+                <h4>藏青稳重蓝</h4>
+                <p>深沉内敛<br>低调专业</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

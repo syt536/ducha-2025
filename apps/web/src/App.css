@@ -1,0 +1,48 @@
+.app-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #0a3d91;
+  background: #f5f7fb;
+}
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-shell__brand {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
+
+.app-shell__header {
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.app-shell__header-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__user-name {
+  font-weight: 600;
+}
+
+.app-shell__content {
+  padding: 24px;
+  min-height: calc(100vh - 64px);
+  background: #f5f6fb;
+}

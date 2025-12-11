@@ -1,0 +1,250 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>5</epicId>
+    <storyId>5.4</storyId>
+    <title>延期申请与审批</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-07</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/5-4-extension-request-approval.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>分县局用户</asA>
+    <iWant>在无法按时完成办理时申请延期</iWant>
+    <soThat>获得更多时间处理复杂投诉</soThat>
+    <tasks>
+      <task id="1" title="Prisma Schema 扩展 - ExtensionRequest 模型">
+        <subtask id="1.1">在 schema.prisma 添加 ExtensionRequest 模型（id, complaintId, reason, expectedDeadline, status, rejectionReason, requesterId, approverId, createdAt, updatedAt）</subtask>
+        <subtask id="1.2">在 Complaint 模型添加 extensionRequests 关联</subtask>
+        <subtask id="1.3">在 ComplaintStatus 枚举确认 EXTENSION_PENDING 状态（已存在）</subtask>
+        <subtask id="1.4">运行 prisma migrate dev --name add-extension-request</subtask>
+      </task>
+      <task id="2" title="后端服务 - ExtensionService">
+        <subtask id="2.1">创建 extension.service.ts（createExtension, approveExtension, rejectExtension, findPendingByComplaintId）</subtask>
+        <subtask id="2.2">实现状态转换验证（PROCESSING ↔ EXTENSION_PENDING）</subtask>
+        <subtask id="2.3">集成 NotificationService 发送通知</subtask>
+        <subtask id="2.4">集成 AuditService 记录审计日志</subtask>
+      </task>
+      <task id="3" title="后端控制器 - ExtensionController">
+        <subtask id="3.1">在 complaint.controller.ts 添加延期端点（POST /:id/extension, PUT /:id/extension/approve, PUT /:id/extension/reject）</subtask>
+        <subtask id="3.2">创建 DTO: CreateExtensionDto, RejectExtensionDto</subtask>
+        <subtask id="3.3">添加数据隔离校验</subtask>
+      </task>
+      <task id="4" title="后端单元测试">
+        <subtask id="4.1">创建 extension.service.spec.ts（测试创建/同意/拒绝延期申请、状态转换验证、数据隔离）</subtask>
+      </task>
+      <task id="5" title="前端API服务扩展">
+        <subtask id="5.1">在 complaint.ts 添加 requestExtension, approveExtension, rejectExtension 方法</subtask>
+      </task>
+      <task id="6" title="前端延期申请表单组件">
+        <subtask id="6.1">创建 ExtensionRequestForm.tsx（延期原因TextArea minLength:20, 预计完成时间DatePicker）</subtask>
+        <subtask id="6.2">使用 Ant Design Modal 包装表单</subtask>
+        <subtask id="6.3">提交成功后关闭弹窗并刷新详情</subtask>
+      </task>
+      <task id="7" title="前端延期审批组件">
+        <subtask id="7.1">创建 ExtensionReviewCard.tsx（显示延期信息、同意/拒绝按钮）</subtask>
+        <subtask id="7.2">仅在 EXTENSION_PENDING 状态且市局角色时显示</subtask>
+      </task>
+      <task id="8" title="前端投诉详情页集成">
+        <subtask id="8.1">在 ComplaintDetailDrawer.tsx 集成延期申请按钮和审批卡片</subtask>
+      </task>
+      <task id="9" title="前端状态更新">
+        <subtask id="9.1">更新 ComplaintStatusTag 支持 EXTENSION_PENDING 状态（橙色标签）</subtask>
+        <subtask id="9.2">确保状态过滤器包含新状态</subtask>
+      </task>
+      <task id="10" title="前端组件测试">
+        <subtask id="10.1">创建 ExtensionRequestForm.test.tsx 和 ExtensionReviewCard.test.tsx</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" title="延期申请入口显示">
+      <given>分县局用户在投诉详情页</given>
+      <when>投诉状态为"办理中"（PROCESSING）</when>
+      <then>显示"申请延期"按钮；其他状态不显示该按钮</then>
+    </criterion>
+    <criterion id="AC2" title="延期申请表单">
+      <given>用户点击"申请延期"按钮</given>
+      <when>弹出表单</when>
+      <then>显示延期原因文本域（必填，最少20字）、预计完成时间日期选择器（必填，必须晚于当前deadline）；显示"提交申请"和"取消"按钮</then>
+    </criterion>
+    <criterion id="AC3" title="延期申请提交">
+      <given>用户填写完整延期申请表单</given>
+      <when>点击"提交申请"</when>
+      <then>投诉状态更新为 EXTENSION_PENDING；创建 ExtensionRequest 记录；记录 WorkflowLog；向市局管理员发送站内通知；显示成功提示</then>
+    </criterion>
+    <criterion id="AC4" title="延期申请表单验证">
+      <given>用户提交延期申请</given>
+      <when>延期原因少于20字</when>
+      <then>显示错误"延期原因至少20字"</then>
+      <when>预计完成时间早于或等于当前deadline</when>
+      <then>显示错误"预计完成时间必须晚于当前截止日期"</then>
+    </criterion>
+    <criterion id="AC5" title="市局查看延期申请">
+      <given>市局用户收到延期申请通知</given>
+      <when>进入投诉详情页</when>
+      <then>显示延期申请信息卡片（申请人、申请时间、延期原因、预计完成时间、当前deadline）；显示"同意"和"拒绝"按钮</then>
+    </criterion>
+    <criterion id="AC6" title="审批同意延期">
+      <given>市局用户点击"同意"按钮</given>
+      <when>确认操作</when>
+      <then>更新投诉deadline为预计完成时间；投诉状态恢复为 PROCESSING；更新延期申请状态为 APPROVED；记录 WorkflowLog；向分县局发送通知；显示成功提示</then>
+    </criterion>
+    <criterion id="AC7" title="审批拒绝延期">
+      <given>市局用户点击"拒绝"按钮</given>
+      <when>填写拒绝原因（最少10字）并确认</when>
+      <then>投诉状态恢复为 PROCESSING，deadline不变；更新延期申请状态为 REJECTED；记录 WorkflowLog（包含拒绝原因）；向分县局发送通知；显示成功提示</then>
+    </criterion>
+    <criterion id="AC8" title="API契约 - 申请延期端点">
+      <endpoint>POST /api/complaints/:id/extension</endpoint>
+      <requestBody>{ reason: string, expectedDeadline: Date }</requestBody>
+      <response>201 Created with updated complaint</response>
+    </criterion>
+    <criterion id="AC9" title="API契约 - 审批同意端点">
+      <endpoint>PUT /api/complaints/:id/extension/approve</endpoint>
+      <response>200 OK with updated complaint</response>
+    </criterion>
+    <criterion id="AC10" title="API契约 - 审批拒绝端点">
+      <endpoint>PUT /api/complaints/:id/extension/reject</endpoint>
+      <requestBody>{ reason: string }</requestBody>
+      <response>200 OK with updated complaint</response>
+    </criterion>
+    <criterion id="AC11" title="延期申请历史查看">
+      <given>投诉有延期申请历史</given>
+      <when>用户查看投诉详情的流转历史</when>
+      <then>显示延期申请记录（申请时间、原因、审批结果）</then>
+    </criterion>
+    <criterion id="AC12" title="数据隔离校验">
+      <given>分县局用户尝试为非本单位投诉申请延期</given>
+      <when>调用申请延期API</when>
+      <then>返回 404 NotFound 错误；错误消息: "投诉不存在或无权限访问"</then>
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-5-投诉办理与审核.md" title="Epic 5: 投诉办理与审核" section="Story 5.4" snippet="定义延期申请与审批的用户故事、验收标准和技术细节，包括状态转换 PROCESSING ↔ EXTENSION_PENDING"/>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR50-FR52" snippet="FR50: 分县局用户可以申请延期办理；FR51: 市局用户可以审批延期申请（同意/不同意）；FR52: 延期申请结果通过站内消息通知分县局用户"/>
+      <doc path="docs/architecture/api-contracts.md" title="API Contracts" section="核心 API 端点" snippet="POST /complaints/:id/extension 申请延期（分县局权限）"/>
+      <doc path="docs/architecture/implementation-patterns.md" title="Implementation Patterns" section="Controller/Service Pattern" snippet="展示标准的NestJS Controller和Service实现模式，包括权限控制、租户上下文、审计日志和通知发送"/>
+    </docs>
+    <code>
+      <file path="apps/api/prisma/schema.prisma" kind="schema" symbol="ComplaintStatus.EXTENSION_PENDING" lines="246" reason="EXTENSION_PENDING 状态已定义在枚举中，需添加 ExtensionRequest 模型"/>
+      <file path="apps/api/src/modules/workflow/state-machine.ts" kind="state-machine" symbol="STATE_TRANSITIONS" lines="1-37" reason="状态转换规则已定义 PROCESSING → EXTENSION_PENDING → PROCESSING"/>
+      <file path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" lines="1-302" reason="需在此控制器添加延期相关端点（POST /:id/extension, PUT /:id/extension/approve, PUT /:id/extension/reject）"/>
+      <file path="apps/api/src/modules/complaint/complaint.service.ts" kind="service" symbol="ComplaintService" lines="*" reason="参考现有服务模式实现 ExtensionService"/>
+      <file path="apps/api/src/modules/notification/notification.service.ts" kind="service" symbol="NotificationService" lines="1-77" reason="需扩展支持 EXTENSION_RESULT 通知类型，发送延期申请结果通知"/>
+      <file path="apps/api/src/modules/workflow/workflow.service.ts" kind="service" symbol="WorkflowService" lines="*" reason="记录延期相关的 WorkflowLog"/>
+      <file path="apps/web/src/services/complaint.ts" kind="api-service" symbol="complaintService" lines="1-187" reason="需添加 requestExtension, approveExtension, rejectExtension 方法"/>
+      <file path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="component" symbol="ComplaintDetailDrawer" lines="1-254" reason="需集成延期申请按钮（PROCESSING状态+分县局）和审批卡片（EXTENSION_PENDING+市局）"/>
+      <file path="apps/web/src/components/business/complaint/ComplaintStatusTag.tsx" kind="component" symbol="ComplaintStatusTag" lines="*" reason="需支持 EXTENSION_PENDING 状态显示（橙色标签）"/>
+    </code>
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1"/>
+        <package name="@nestjs/jwt" version="^11.0.0"/>
+        <package name="@prisma/client" version="^7.0.1"/>
+        <package name="class-validator" version="^0.14.3"/>
+        <package name="class-transformer" version="^0.5.1"/>
+        <package name="date-fns" version="^4.1.0"/>
+      </backend>
+      <frontend>
+        <package name="react" version="^19.2.0"/>
+        <package name="antd" version="^6.0.0"/>
+        <package name="@ant-design/icons" version="^6.1.0"/>
+        <package name="axios" version="^1.13.2"/>
+        <package name="dayjs" version="^1.11.19"/>
+        <package name="zustand" version="^5.0.8"/>
+      </frontend>
+      <testing>
+        <package name="jest" version="^30.0.0" env="backend"/>
+        <package name="@nestjs/testing" version="^11.0.1" env="backend"/>
+        <package name="vitest" version="^4.0.14" env="frontend"/>
+        <package name="@testing-library/react" version="^16.3.0" env="frontend"/>
+      </testing>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="state-transition">状态转换规则: PROCESSING ↔ EXTENSION_PENDING 是双向可逆的。申请延期进入等待状态，审批后（无论同意或拒绝）都回到办理中</constraint>
+    <constraint type="data-model">延期记录存储: 使用独立的 ExtensionRequest 模型而非 WorkflowLog.details，便于查询和管理历史延期申请</constraint>
+    <constraint type="business-rule">截止时间更新: 同意延期时，投诉的 deadline 字段直接更新为用户提交的 expectedDeadline，不需要重新计算工作日</constraint>
+    <constraint type="permission">申请延期权限: DISTRICT_ADMIN, DISTRICT_HANDLER（分县局）；审批延期权限: CITY_ADMIN, CITY_OPERATOR（市局）</constraint>
+    <constraint type="validation">表单验证: 延期原因最少20字（@MinLength(20)），拒绝原因最少10字，预计完成时间必须晚于当前deadline</constraint>
+    <constraint type="notification">通知触发: 分县局提交申请 → 通知市局管理员和操作员；市局同意/拒绝 → 通知分县局申请人</constraint>
+    <constraint type="data-isolation">数据隔离: 分县局只能为本单位投诉申请延期，通过 TenantInterceptor 和 assignedOrgId 校验实现</constraint>
+    <constraint type="file-limit">代码文件限制: TypeScript/JavaScript 每个文件不超过200行，如需拆分则创建独立的 extension.service.ts</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="CreateExtensionDto" kind="dto" path="apps/api/src/modules/complaint/dto/extension.dto.ts">
+      <signature>
+class CreateExtensionDto {
+  @IsString()
+  @MinLength(20, { message: '延期原因至少20字' })
+  reason: string;
+
+  @IsDateString()
+  expectedDeadline: string;
+}
+      </signature>
+    </interface>
+    <interface name="RejectExtensionDto" kind="dto" path="apps/api/src/modules/complaint/dto/extension.dto.ts">
+      <signature>
+class RejectExtensionDto {
+  @IsString()
+  @MinLength(10, { message: '拒绝原因至少10字' })
+  reason: string;
+}
+      </signature>
+    </interface>
+    <interface name="ExtensionService" kind="service" path="apps/api/src/modules/complaint/extension.service.ts">
+      <signature>
+interface ExtensionService {
+  createExtension(tenant: TenantContext, complaintId: string, dto: CreateExtensionDto): Promise&lt;Complaint&gt;
+  approveExtension(tenant: TenantContext, complaintId: string): Promise&lt;Complaint&gt;
+  rejectExtension(tenant: TenantContext, complaintId: string, dto: RejectExtensionDto): Promise&lt;Complaint&gt;
+  findPendingByComplaintId(complaintId: string): Promise&lt;ExtensionRequest | null&gt;
+}
+      </signature>
+    </interface>
+    <interface name="API Endpoints" kind="REST" path="apps/api/src/modules/complaint/complaint.controller.ts">
+      <signature>
+POST   /complaints/:id/extension         - 申请延期 (@Roles: DISTRICT_ADMIN, DISTRICT_HANDLER)
+PUT    /complaints/:id/extension/approve - 同意延期 (@Roles: CITY_ADMIN, CITY_OPERATOR)
+PUT    /complaints/:id/extension/reject  - 拒绝延期 (@Roles: CITY_ADMIN, CITY_OPERATOR)
+      </signature>
+    </interface>
+    <interface name="Frontend API" kind="function" path="apps/web/src/services/complaint.ts">
+      <signature>
+requestExtension(complaintId: string, data: { reason: string; expectedDeadline: string }): Promise&lt;Complaint&gt;
+approveExtension(complaintId: string): Promise&lt;Complaint&gt;
+rejectExtension(complaintId: string, reason: string): Promise&lt;Complaint&gt;
+      </signature>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+后端使用 Jest + @nestjs/testing 进行单元测试。测试文件命名 *.spec.ts，放置在模块目录下。使用 mock 隔离外部依赖（PrismaService, NotificationService, AuditService）。覆盖正常流程、边界条件和异常情况。
+
+前端使用 Vitest + @testing-library/react 进行组件测试。测试文件放在 __tests__ 目录或 *.test.tsx 命名。注意：前端 Vitest 环境仍有配置问题（Story 5-3 经验），可创建骨架测试。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/extension.service.spec.ts</location>
+      <location>apps/web/src/components/business/__tests__/ExtensionRequestForm.test.tsx</location>
+      <location>apps/web/src/components/business/__tests__/ExtensionReviewCard.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea acId="AC3">测试创建延期申请：验证状���从 PROCESSING 变为 EXTENSION_PENDING，ExtensionRequest 记录正确创建</idea>
+      <idea acId="AC4">测试表单验证：reason 少于20字时返回验证错误，expectedDeadline 早于 deadline 时返回错误</idea>
+      <idea acId="AC6">测试同意延期：验证 deadline 更新为 expectedDeadline，状态恢复为 PROCESSING，ExtensionRequest 状态为 APPROVED</idea>
+      <idea acId="AC7">测试拒绝延期：验证 deadline 不变，状态恢复为 PROCESSING，ExtensionRequest 状态为 REJECTED，rejectionReason 已记录</idea>
+      <idea acId="AC12">测试数据隔离：分县局用户尝试为非本单位投诉申请延期时返回 404</idea>
+      <idea acId="AC2">前端测试：ExtensionRequestForm 表单验证、提交流程、日期选择器最小值</idea>
+      <idea acId="AC5">前端测试：ExtensionReviewCard 显示延期信息、同意/拒绝按钮交互</idea>
+    </ideas>
+  </tests>
+</story-context>

@@ -1,0 +1,211 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>5</epicId>
+    <storyId>1</storyId>
+    <title>分县局标记"开始办理"</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-07</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/5-1-start-processing.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>分县局用户</asA>
+    <iWant>将派发给我的投诉标记为"开始办理"</iWant>
+    <soThat>市局了解我已接手处理</soThat>
+    <tasks>
+      <task id="1" title="后端API实现 - PUT /api/complaints/:id/start-processing">
+        <subtask id="1.1">在 complaint.controller.ts 添加 @Put(':id/start-processing') 端点</subtask>
+        <subtask id="1.2">在 complaint.service.ts 添加 startProcessing(tenant, id) 方法</subtask>
+        <subtask id="1.3">验证数据隔离：检查 complaint.assignedOrgId === tenant.organizationId</subtask>
+      </task>
+      <task id="2" title="后端单元测试">
+        <subtask id="2.1">测试正常状态转换 DISPATCHED → PROCESSING</subtask>
+        <subtask id="2.2">测试非法状态转换被拒绝</subtask>
+        <subtask id="2.3">测试数据隔离（非本单位投诉返回 NotFound）</subtask>
+        <subtask id="2.4">测试 WorkflowLog 正确记录</subtask>
+      </task>
+      <task id="3" title="前端投诉详情页 - '开始办理'按钮">
+        <subtask id="3.1">定位或创建操作按钮区域组件</subtask>
+        <subtask id="3.2">添加条件渲染和 Popconfirm 确认</subtask>
+        <subtask id="3.3">添加成功提示 message.success</subtask>
+      </task>
+      <task id="4" title="前端API服务扩展">
+        <subtask id="4.1">在 complaint.ts 添加 startProcessing(id) 方法</subtask>
+      </task>
+      <task id="5" title="前端组件单元测试">
+        <subtask id="5.1">测试分县局用户查看已派发投诉显示按钮</subtask>
+        <subtask id="5.2">测试市局用户不显示按钮</subtask>
+        <subtask id="5.3">测试点击后状态变更</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" title="'开始办理'按钮显示">
+      <given>分县局用户登录系统并查看投诉详情</given>
+      <when>投诉状态为"已派发"(DISPATCHED) 且 assignedOrgId == 当前用户organizationId</when>
+      <then>详情页显示"开始办理"按钮，按钮为主按钮样式（警务深蓝 #1E3A5F）</then>
+    </criterion>
+    <criterion id="AC2" title="状态转换执行">
+      <given>分县局用户点击"开始办理"按钮</given>
+      <when>系统处理请求</when>
+      <then>投诉状态从 DISPATCHED 更新为 PROCESSING，记录 WorkflowLog，显示成功提示，按钮消失</then>
+    </criterion>
+    <criterion id="AC3" title="权限控制 - 仅限分县局用户">
+      <given>市局用户或非本单位用户查看投诉详情</given>
+      <when>投诉状态为 DISPATCHED</when>
+      <then>不显示"开始办理"按钮</then>
+    </criterion>
+    <criterion id="AC4" title="API契约">
+      <given>前端调用 PUT /api/complaints/:id/start-processing</given>
+      <when>请求合法（用户有权限、状态为DISPATCHED）</when>
+      <then>返回 { success: true, data: Complaint, message: '已开始办理' }</then>
+    </criterion>
+    <criterion id="AC5" title="非法状态转换拒绝">
+      <given>投诉状态不是 DISPATCHED</given>
+      <when>调用 start-processing API</when>
+      <then>返回 400 BadRequest，消息: "非法的状态转换：仅已派发的投诉可开始办理"</then>
+    </criterion>
+    <criterion id="AC6" title="数据隔离校验">
+      <given>分县局用户尝试对非本单位投诉执行"开始办理"</given>
+      <when>调用 start-processing API</when>
+      <then>返回 404 NotFound，消息: "投诉记录不存在或无权限访问"</then>
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-5-投诉办理与审核.md" title="Epic 5: 投诉办理与审核" section="Story 5.1">
+        <snippet>定义分县局标记"开始办理"的用户故事和验收标准，API: PUT /api/complaints/:id/start-processing，状态转换：DISPATCHED → PROCESSING</snippet>
+      </doc>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="1. 投诉状态机">
+        <snippet>定义 STATE_TRANSITIONS 状态转换规则，DISPATCHED 可转换到 PROCESSING。TRANSITION_PERMISSIONS 定义 'dispatched->processing' 权限为 DISTRICT_ADMIN, DISTRICT_OPERATOR</snippet>
+      </doc>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="3. 多租户数据隔离">
+        <snippet>TenantContext 包含 userId, organizationId, organizationType, roles。非市局只能看本单位数据，通过 assignedOrgId 或 transferredOrgId 过滤</snippet>
+      </doc>
+      <doc path="docs/architecture/api-contracts.md" title="API Contracts" section="统一响应格式">
+        <snippet>成功响应: { success: true, data: {...}, message: "操作成功" }，错误响应: { success: false, code: "...", message: "..." }</snippet>
+      </doc>
+      <doc path="docs/architecture/implementation-patterns.md" title="Implementation Patterns" section="Controller Pattern">
+        <snippet>使用 @Controller, @UseGuards(JwtAuthGuard, RolesGuard), @Roles 装饰器控制权限，@CurrentTenant() 获取租户上下文</snippet>
+      </doc>
+      <doc path="docs/architecture/implementation-patterns.md" title="Implementation Patterns" section="Service Pattern">
+        <snippet>Service 依赖注入 PrismaService, AuditService, WorkflowService 等，使用 $transaction 保证原子性，调用 workflowLog.create 记录状态变更</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" lines="1-242">
+        <reason>需要添加 @Put(':id/start-processing') 端点，参考现有 accept、transfer、batchDispatch 端点模式</reason>
+      </artifact>
+      <artifact path="apps/api/src/modules/complaint/complaint.service.ts" kind="service" symbol="ComplaintService" lines="1-156">
+        <reason>添加 startProcessing 委托方法，调用 workflowService.startProcessing</reason>
+      </artifact>
+      <artifact path="apps/api/src/modules/complaint/complaint-workflow.service.ts" kind="service" symbol="ComplaintWorkflowService" lines="1-401">
+        <reason>核心实现位置，参考 acceptComplaint 方法模式实现 startProcessing 方法</reason>
+      </artifact>
+      <artifact path="apps/api/src/modules/workflow/workflow.service.ts" kind="service" symbol="WorkflowService" lines="1-34">
+        <reason>复用 ensureTransitionAllowed 方法验证 DISPATCHED → PROCESSING 转换</reason>
+      </artifact>
+      <artifact path="apps/api/src/modules/workflow/state-machine.ts" kind="config" symbol="STATE_TRANSITIONS" lines="1-37">
+        <reason>已定义 DISPATCHED → [PROCESSING] 转换规则，无需修改</reason>
+      </artifact>
+      <artifact path="apps/web/src/services/complaint.ts" kind="service" symbol="complaintService" lines="1-129">
+        <reason>添加 startProcessing API 调用方法，参考 acceptComplaint 模式</reason>
+      </artifact>
+      <artifact path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="component" symbol="ComplaintDetailDrawer" lines="1-244">
+        <reason>添加"开始办理"按钮，参考 showActionButtons 条件渲染模式</reason>
+      </artifact>
+      <artifact path="apps/api/src/modules/complaint/complaint.service.spec.ts" kind="test" symbol="ComplaintService">
+        <reason>添加 startProcessing 测试用例</reason>
+      </artifact>
+      <artifact path="packages/shared/src/types/tenant.ts" kind="type" symbol="TenantContext" lines="1-37">
+        <reason>TenantContext 接口定义，用于数据隔离校验</reason>
+      </artifact>
+      <artifact path="packages/shared/src/constants/user-role.ts" kind="constant" symbol="DISTRICT_LEVEL_ROLES" lines="47-50">
+        <reason>定义分县局角色 [DISTRICT_ADMIN, DISTRICT_HANDLER]，用于权限控制</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <ecosystem name="backend">
+        <package name="@nestjs/common" version="^11.0.1" />
+        <package name="@nestjs/core" version="^11.0.1" />
+        <package name="@prisma/client" version="^7.0.1" />
+        <package name="class-validator" version="^0.14.3" />
+        <package name="class-transformer" version="^0.5.1" />
+        <package name="@minyisuqiu/shared" version="workspace:^" />
+      </ecosystem>
+      <ecosystem name="frontend">
+        <package name="react" version="^19.2.0" />
+        <package name="antd" version="^6.0.0" />
+        <package name="axios" version="^1.13.2" />
+        <package name="zustand" version="^5.0.8" />
+        <package name="@minyisuqiu/shared" version="workspace:^" />
+      </ecosystem>
+      <ecosystem name="testing">
+        <package name="jest" version="^30.0.0" scope="backend" />
+        <package name="vitest" version="^4.0.14" scope="frontend" />
+        <package name="@testing-library/react" version="^16.3.0" scope="frontend" />
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="state-machine">状态转换必须使用 WorkflowService.ensureTransitionAllowed() 验证，DISPATCHED → PROCESSING 是唯一允许的转换</constraint>
+    <constraint type="data-isolation">分县局用户只能对 assignedOrgId === tenant.organizationId 的投诉执行操作，否则返回 404</constraint>
+    <constraint type="audit">所有状态转换必须记录 WorkflowLog（action, operatorId, timestamp, fromStatus, toStatus）</constraint>
+    <constraint type="permission">仅 DISTRICT_ADMIN 和 DISTRICT_HANDLER 角色可执行 start-processing 操作</constraint>
+    <constraint type="api-response">遵循统一响应格式 { success: boolean, data?: T, message?: string }</constraint>
+    <constraint type="file-size">TypeScript 文件不超过 200 行，如需拆分参考现有 complaint-workflow.service.ts 模式</constraint>
+    <constraint type="transaction">状态更新和 WorkflowLog 创建必须在同一事务中执行</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="PUT /api/complaints/:id/start-processing" kind="REST endpoint">
+      <signature>PUT /api/complaints/:id/start-processing</signature>
+      <request>无请求体（Empty Body）</request>
+      <response>{ success: true, data: Complaint, message: '已开始办理' }</response>
+      <errors>
+        <error code="400" message="非法的状态转换：仅已派发的投诉可开始办理" />
+        <error code="403" message="无权限执行此操作" />
+        <error code="404" message="投诉记录不存在或无权限访问" />
+      </errors>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+    </interface>
+    <interface name="startProcessing" kind="service method">
+      <signature>startProcessing(tenant: TenantContext, id: string): Promise&lt;Complaint&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint-workflow.service.ts</path>
+    </interface>
+    <interface name="startProcessing" kind="frontend API">
+      <signature>startProcessing(complaintId: string): Promise&lt;Complaint&gt;</signature>
+      <path>apps/web/src/services/complaint.ts</path>
+    </interface>
+    <interface name="ensureTransitionAllowed" kind="validation method">
+      <signature>ensureTransitionAllowed(from: ComplaintStatus, to: ComplaintStatus, errorMessage?: string): void</signature>
+      <path>apps/api/src/modules/workflow/workflow.service.ts</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用 Jest 测试框架，测试文件命名为 *.spec.ts，位于 src/modules 目录下与源文件同级。
+      前端使用 Vitest 测试框架，测试文件位于 __tests__ 目录或 *.test.tsx 命名。
+      Mock 文件位于 apps/api/test/__mocks__/。
+      测试应覆盖正常流程、边界条件、错误处理。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/complaint.service.spec.ts</location>
+      <location>apps/api/src/modules/complaint/complaint-workflow.service.spec.ts (新建)</location>
+      <location>apps/web/src/pages/complaint/__tests__/ComplaintDetailDrawer.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea ac="AC2">测试 DISPATCHED → PROCESSING 状态转换成功，WorkflowLog 正确记录</idea>
+      <idea ac="AC5">测试从 REGISTERED、ACCEPTED、PROCESSING 等非 DISPATCHED 状态调用返回 400</idea>
+      <idea ac="AC6">测试 assignedOrgId !== tenant.organizationId 时返回 404</idea>
+      <idea ac="AC1">测试分县局用户查看 DISPATCHED 投诉显示"开始办理"按钮</idea>
+      <idea ac="AC3">测试市局用户不显示"开始办理"按钮</idea>
+      <idea ac="AC4">测试 API 返回正确的响应格式</idea>
+    </ideas>
+  </tests>
+</story-context>

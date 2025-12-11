@@ -1,0 +1,264 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>4</storyId>
+    <title>用户信息修改与禁用</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-02</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/2-4-user-info-modification-disable.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>管理员</asA>
+    <iWant>修改用户信息或禁用用户账号</iWant>
+    <soThat>处理人员调动或离职</soThat>
+    <tasks>
+### Task 1: 后端用户信息修改 API 实现 (AC: 2, 3, 4, 12)
+
+- [ ] 1.1 创建 UpdateUserDto
+- [ ] 1.2 实现 UserService.update() 方法
+- [ ] 1.3 实现 ensureUserAccessible() 辅助方法
+- [ ] 1.4 实现 UserController.update() 方法
+- [ ] 1.5 实现禁用用户时的强制下线逻辑
+- [ ] 1.6 实现"不能禁用当前用户"的校验
+
+### Task 2: 后端登录时禁用用户校验 (AC: 7)
+
+- [ ] 2.1 扩展 AuthService.validateUser() 方法
+- [ ] 2.2 单元测试: AuthService.validateUser() 禁用用户校验
+
+### Task 3: 前端用户编辑表单实现 (AC: 1, 10, 11)
+
+- [ ] 3.1 复用并扩展 UserForm 组件
+- [ ] 3.2 实现编辑模式的字段禁用逻辑
+- [ ] 3.3 实现表单提交逻辑 (编辑模式)
+- [ ] 3.4 实现表单验证 (复用创建模式的验证规则)
+
+### Task 4: 前端用户禁用/启用功能实现 (AC: 5, 6, 9)
+
+- [ ] 4.1 扩展 UserManagementPage 组件
+- [ ] 4.2 实现"禁用"按钮点击逻辑
+- [ ] 4.3 实现"启用"按钮点击逻辑
+- [ ] 4.4 实现用户状态显示 (状态列)
+- [ ] 4.5 实现"不能禁用当前用户"的前端校验
+
+### Task 5: API 服务封装 (前端)
+
+- [ ] 5.1 扩展 UserService (前端)
+
+### Task 6: 单元测试与集成测试 (AC: 2, 3, 4, 7, 8, 12)
+
+- [ ] 6.1 后端单元测试: UserService.update()
+- [ ] 6.2 后端单元测试: ensureUserAccessible()
+- [ ] 6.3 后端集成测试: PUT /api/users/:id
+- [ ] 6.4 后端集成测试: 禁用用户后登录校验
+- [ ] 6.5 前端单元测试: UserForm (编辑模式)
+- [ ] 6.6 前端单元测试: 禁用/启用功能
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+1. **AC1: 用户信息修改表单** - 编辑表单显示预填充数据，可修改姓名/角色/手机/邮箱，用户名和部门只读且灰显
+2. **AC2: 用户信息修改 API 成功响应** - PUT /api/users/:id 成功返回200，响应包含更新后用户对象（排除password），前端显示成功消息
+3. **AC3: 角色修改权限校验** - 市局管理员不能分配SYSTEM_ADMIN/CITY_ADMIN角色，分县局管理员只能分配DISTRICT_HANDLER角色
+4. **AC4: 数据隔离校验** - 分县局管理员只能编辑本单位用户，跨单位编辑返回403/404
+5. **AC5: 用户禁用功能** - 点击禁用弹出确认对话框，确认后调用API设置isActive=false并强制下线
+6. **AC6: 用户启用功能** - 点击启用弹出确认对话框，确认后调用API设置isActive=true
+7. **AC7: 禁用用户后登录拒绝** - 已禁用用户登录时返回401，错误消息"账号已被禁用，请联系管理员"
+8. **AC8: 强制下线集成** - 禁用用户时调用SessionService.forceLogoutUser()，所有活跃会话失效
+9. **AC9: 用户列表状态显示** - 状态列显示启用/已禁用Tag，已禁用用户整行灰色背景，操作列按状态显示不同按钮
+10. **AC10: 前端表单字段验证** - 姓名必填、邮箱格式校验、角色必选，验证错误时显示提示
+11. **AC11: 用户编辑表单交互** - Drawer标题显示"编辑用户-[姓名]"，用户名和部门禁用且灰显，提供tooltip说明
+12. **AC12: 不能禁用当前登录用户** - 前端禁用按钮disabled并显示tooltip，后端返回400 Bad Request
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <!-- Tech Spec Epic 2 -->
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic Technical Specification: 组织架构管理</title>
+        <section>AC-4: 用户信息修改 (FR13)</section>
+        <snippet>UpdateUserDto定义可修改字段：realName, email, phone, role, isActive。用户名和organizationId不可修改。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic Technical Specification: 组织架构管理</title>
+        <section>AC-5: 用户账号禁用与删除 (FR14)</section>
+        <snippet>禁用用户通过PUT /api/users/:id设置isActive=false，禁用后自动调用强制下线逻辑清除所有活跃会话。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic Technical Specification: 组织架构管理</title>
+        <section>API Contracts - PUT /api/users/:id</section>
+        <snippet>更新用户信息API，权限：SystemAdmin/CityAdmin/DistrictAdmin，请求体：UpdateUserDto，响应：User对象（排除password）。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic Technical Specification: 组织架构管理</title>
+        <section>Post-Review Follow-ups</section>
+        <snippet>Story 2.3已完成：UserService.update()校验organizationId，分县局管理员为本单位创建账号；UnitSelector呈现完整组织树；DataScopeGuard集成分页/过滤。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <!-- Backend Code -->
+      <code>
+        <path>apps/api/src/modules/user/user.service.ts</path>
+        <kind>service</kind>
+        <symbol>UserService.update()</symbol>
+        <lines>185-242</lines>
+        <reason>已实现基础update方法，需扩展禁用功能和强制下线集成</reason>
+      </code>
+      <code>
+        <path>apps/api/src/modules/user/user.service.ts</path>
+        <kind>service</kind>
+        <symbol>UserService.forceLogout()</symbol>
+        <lines>244-302</lines>
+        <reason>可复用的强制下线方法，禁用用户时需调用</reason>
+      </code>
+      <code>
+        <path>apps/api/src/modules/user/user.service.ts</path>
+        <kind>service</kind>
+        <symbol>ensureRoleAssignment()</symbol>
+        <lines>304-310</lines>
+        <reason>角色权限校验辅助方法，修改角色时复用</reason>
+      </code>
+      <code>
+        <path>apps/api/src/modules/user/user.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>UserController.update()</symbol>
+        <lines>84-96</lines>
+        <reason>已实现PUT /api/users/:id端点，支持更新用户信息</reason>
+      </code>
+      <code>
+        <path>apps/api/src/modules/auth/auth.service.ts</path>
+        <kind>service</kind>
+        <symbol>AuthService.login()</symbol>
+        <lines>39-82</lines>
+        <reason>登录逻辑中需添加禁用用户校验（AC7），目前line 54-57已有status检查</reason>
+      </code>
+      <code>
+        <path>apps/api/src/modules/auth/token-blacklist.service.ts</path>
+        <kind>service</kind>
+        <symbol>TokenBlacklistService</symbol>
+        <lines>N/A</lines>
+        <reason>强制下线所需的Token黑名单服务，禁用用户时调用</reason>
+      </code>
+      <code>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>User.status</symbol>
+        <lines>18</lines>
+        <reason>User表status字段（ACTIVE/DISABLED），控制用户启用/禁用状态</reason>
+      </code>
+      <!-- Frontend Code -->
+      <code>
+        <path>apps/web/src/components/business/UserForm.tsx</path>
+        <kind>component</kind>
+        <symbol>UserForm</symbol>
+        <lines>22-164</lines>
+        <reason>需扩展支持编辑模式（mode prop），用户名和部门字段禁用</reason>
+      </code>
+      <code>
+        <path>apps/web/src/pages/system/UserManagementPage.tsx</path>
+        <kind>page</kind>
+        <symbol>UserManagementPage</symbol>
+        <lines>33-343</lines>
+        <reason>需添加编辑按钮、禁用/启用按钮、状态列显示（AC9）</reason>
+      </code>
+      <code>
+        <path>apps/web/src/components/business/UnitSelector.tsx</path>
+        <kind>component</kind>
+        <symbol>UnitSelector</symbol>
+        <lines>N/A</lines>
+        <reason>单位选择器组件，编辑模式下需禁用</reason>
+      </code>
+    </code>
+    <dependencies>
+      <backend>
+        <dep name="@nestjs/common" version="^11.0.1">NestJS核心，提供Injectable、Controller、Guards等</dep>
+        <dep name="@prisma/client" version="^7.0.1">Prisma ORM客户端，类型安全的数据库访问</dep>
+        <dep name="class-validator" version="^0.14.3">DTO验证，UpdateUserDto字段校验</dep>
+        <dep name="bcrypt" version="^6.0.0">密码哈希（本Story不涉及密码修改）</dep>
+        <dep name="@minyisuqiu/shared" version="workspace">共享类型：UserRole、UserStatus枚举</dep>
+      </backend>
+      <frontend>
+        <dep name="react" version="^19.2.0">UI框架</dep>
+        <dep name="antd" version="^6.0.0">UI组件库（Drawer、Form、Table、Modal、Tag）</dep>
+        <dep name="axios" version="^1.13.2">HTTP客户端，调用PUT /api/users/:id</dep>
+        <dep name="zustand" version="^5.0.8">状态管理，获取当前登录用户ID</dep>
+        <dep name="@minyisuqiu/shared" version="workspace">共享类型和枚举</dep>
+      </frontend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="security">用户名和organizationId不可修改（业务约束），需修改则删除重建账号</constraint>
+    <constraint type="security">禁用用户时必须调用强制下线逻辑（SessionService.forceLogoutUser），立即使所有会话失效</constraint>
+    <constraint type="security">不��禁用当前登录用户，前后端双重校验（AC12）</constraint>
+    <constraint type="security">分县局管理员只能修改本单位用户，跨单位修改返回403 Forbidden</constraint>
+    <constraint type="architecture">使用UpdateUserDto（PartialType）实现部分字段更新，不包含username、password、organizationId</constraint>
+    <constraint type="architecture">复用Story 2.3的validateRoleAssignment逻辑，限制角色分配权限</constraint>
+    <constraint type="ux">编辑表单使用Drawer组件（与创建表单保持一致）</constraint>
+    <constraint type="ux">禁用/启用操作需弹出确认对话框（Modal.confirm）</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>PUT /api/users/:id</name>
+      <kind>REST API</kind>
+      <signature>PUT /api/users/:id, Body: UpdateUserDto, Response: { success: true, data: User }</signature>
+      <path>apps/api/src/modules/user/user.controller.ts:84</path>
+    </interface>
+    <interface>
+      <name>UpdateUserDto</name>
+      <kind>DTO</kind>
+      <signature>{ realName?: string; phone?: string; email?: string; role?: UserRole; status?: UserStatus }</signature>
+      <path>apps/api/src/modules/user/dto/update-user.dto.ts (需创建)</path>
+    </interface>
+    <interface>
+      <name>UserService.update()</name>
+      <kind>Service Method</kind>
+      <signature>update(operator: AuthenticatedUser, userId: string, dto: UpdateUserDto): Promise&lt;User&gt;</signature>
+      <path>apps/api/src/modules/user/user.service.ts:185</path>
+    </interface>
+    <interface>
+      <name>TokenBlacklistService.blacklistUser()</name>
+      <kind>Service Method</kind>
+      <signature>blacklistUser(userId: string, expiresAt: Date): void</signature>
+      <path>apps/api/src/modules/auth/token-blacklist.service.ts</path>
+    </interface>
+    <interface>
+      <name>UserForm (编辑模式)</name>
+      <kind>React Component</kind>
+      <signature>&lt;UserForm mode="edit" initialValues={user} onSuccess={callback} /&gt;</signature>
+      <path>apps/web/src/components/business/UserForm.tsx</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+测试框架：后端Jest + Supertest，前端Vitest + React Testing Library
+测试覆盖率：单元测试≥80%，集成测试覆盖所有AC
+测试策略：单元测试（Service层、DTO验证）→ 集成测试（API端到端）→ 前端组件测试
+测试数据库：独立测试数据库（postgresql://test:test@localhost:5432/minyisuqiu_test）
+    </standards>
+    <locations>
+apps/api/src/modules/user/user.service.spec.ts - UserService单元测试
+apps/api/test/user.e2e-spec.ts - User API集成测试
+apps/web/src/components/business/UserForm.test.tsx - UserForm组件测试
+apps/web/src/pages/system/UserManagementPage.test.tsx - 用户管理页面测试
+    </locations>
+    <ideas>
+      <idea ac="AC2">UserService.update()成功更新用户信息，返回对象不含password字段</idea>
+      <idea ac="AC3">修改角色时，非法角色分配抛出ForbiddenException（市局管理员不能分配SYSTEM_ADMIN）</idea>
+      <idea ac="AC4">分县局管理员尝试修改其他单位用户，抛出ForbiddenException</idea>
+      <idea ac="AC5、AC6">禁用/启用用户成功，status字段正确更新，前端列表刷新</idea>
+      <idea ac="AC7">禁用用户后，调用POST /api/auth/login返回401，错误消息"账号已被禁用，请联系管理员"</idea>
+      <idea ac="AC8">禁用用户时，调用TokenBlacklistService.blacklistUser()，验证所有活跃会话失效</idea>
+      <idea ac="AC12">尝试禁用当前登录用户时，后端返回400 Bad Request，前端禁用按钮disabled</idea>
+      <idea ac="AC10、AC11">前端表单验证：姓名必填、邮箱格式校验、角色必选，验证错误显示提示</idea>
+    </ideas>
+  </tests>
+</story-context>

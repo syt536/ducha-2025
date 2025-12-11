@@ -1,0 +1,320 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>3</epicId>
+    <storyId>3.1</storyId>
+    <title>投诉登记表单与四渠道支持</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-03</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/3-1-complaint-registration-form.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局工作人员</asA>
+    <iWant>通过统一的投诉登记表单录入来电、来信、来访和网络留言四种渠道的投诉</iWant>
+    <soThat>在接听电话或接待群众时快速完成登记并为后续受理或派发提供规范的数据</soThat>
+    <tasks>
+      <task id="1" title="设计并实现投诉创建 API" ac="2,3">
+        <subtask id="1.1">创建 apps/api/src/modules/complaint/complaint.controller.ts，引入 JwtAuthGuard、RolesGuard、TenantInterceptor，实现 @Post() 端点并限制 CITY_ADMIN、CITY_OPERATOR 角色</subtask>
+        <subtask id="1.2">新增 apps/api/src/modules/complaint/dto/create-complaint.dto.ts，定义姓名、电话、身份证、类别、详情、渠道等字段约束，复用 @minyisuqiu/shared 中的枚举类型</subtask>
+        <subtask id="1.3">在 complaint.service.ts 中实现 create 与 generateComplaintNo，使用 Prisma.$transaction 查询当日最大序号、补零生成编号，并写入 Complaint 与 WorkflowLog 记录</subtask>
+        <subtask id="1.4">集成 AuditService，记录 COMPLAINT_CREATE 操作，封装返回实体（含 complaintNo、createdAt）供前端直接展示</subtask>
+        <subtask id="1.5">更新 apps/api/src/modules/complaint/complaint.module.ts 注入 ComplaintController、AuditModule 依赖，并导出给上层模块</subtask>
+      </task>
+      <task id="2" title="服务层与 E2E 测试" ac="2,3">
+        <subtask id="2.1">编写 apps/api/src/modules/complaint/complaint.service.spec.ts，覆盖编号生成去重、WorkflowLog 写入、AuditLog 写入、角色限制等关键路径</subtask>
+        <subtask id="2.2">扩展或创建 apps/api/test/complaint.e2e-spec.ts，验证成功创建投诉、无权限角色被拒绝、编号格式正确、响应体包含高亮信息</subtask>
+        <subtask id="2.3">提供测试夹具（CITY_ADMIN/CITY_OPERATOR 用户与组织数据），并在 README/脚本中说明 pnpm --filter api test complaint.service.spec.ts 的运行方式</subtask>
+      </task>
+      <task id="3" title="共享类型与前端服务封装" ac="1,2">
+        <subtask id="3.1">在 packages/shared/src/types/complaint.ts 定义 Complaint、CreateComplaintPayload、ComplaintChannel、ComplaintCategory 等类型导出给前后端使用</subtask>
+        <subtask id="3.2">新建 apps/web/src/services/complaint.ts，封装 createComplaint(payload)，并为后续列表/详情接口预留占位方法，对接全局 http 实例</subtask>
+        <subtask id="3.3">创建 apps/web/src/stores/complaint.store.ts（Zustand）保存新创建投诉用于列表高亮，同时存储草稿状态与恢复逻辑</subtask>
+      </task>
+      <task id="4" title="投诉登记表单 UI" ac="1">
+        <subtask id="4.1">新建 apps/web/src/pages/complaint/ComplaintCreatePage.tsx，按 UX 规格实现左右两列布局，顶部使用 Ant Design Tabs 承载四个渠道 Tab</subtask>
+        <subtask id="4.2">拆分业务组件（如 ComplaintChannelTabs.tsx、ComplainerInfoSection.tsx、ComplaintContentSection.tsx），并抽离公共校验方法以便复用</subtask>
+        <subtask id="4.3">更新路由和菜单配置，在“投诉管理”下添加“新建投诉”入口，仅对市局角色可见，并确保登录后可从 Dashboard 快速进入</subtask>
+      </task>
+      <task id="5" title="提交流程、草稿与快捷键" ac="2,4">
+        <subtask id="5.1">将表单提交绑定至 complaintService.create，成功后通过 useComplaintStore 更新列表状态、跳转 /complaints 并触发 AntD message.success</subtask>
+        <subtask id="5.2">实现基于 setInterval 的 30 秒自动草稿保存与恢复提示，草稿键包含用户 ID 与 channel，最多保存最近 5 份草稿</subtask>
+        <subtask id="5.3">实现 Ctrl+S 快捷键与页面离开确认钩子，封装 useFormHotkeys 等 hook，并为核心分支编写单元测试</subtask>
+      </task>
+      <task id="6" title="前端单元与集成测试" ac="1,4">
+        <subtask id="6.1">使用 React Testing Library 为 ComplaintForm 编写测试，验证默认 Tab、必填校验、错误提示与 Ctrl+S 行为</subtask>
+        <subtask id="6.2">为草稿管理逻辑编写单元测试（localStorage mock），并在 Story 3.2 中扩展 Cypress/Playwright 端到端测试</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" title="四渠道 Tab 与分区表单呈现">
+      Given 市局用户进入投诉管理模块并点击“新建投诉”
+      Then 打开包含“来电、来信、来访、网络留言”四个 Tab 的登记表单，默认激活“来电”
+      And 切换 Tab 时自动更新隐藏字段 channel，并在“分类信息区”只读展示
+      And 表单按设计稿拆分为投诉人信息区、投诉内容区、分类信息区，必填项以红色星号标记，未填写时“保存”按钮禁用并在字段下方显示错误信息
+    </criterion>
+    <criterion id="AC2" title="表单提交、编号生成与成功反馈">
+      Given 用户最少填写投诉人姓名与投诉详情
+      When 点击“保存”或按下 Ctrl+S
+      Then 通过 POST /api/complaints 提交数据并在服务端生成唯一投诉编号，格式 TSYYYYMMDDNNNN（按自然日递增、序号补零）
+      And 创建的投诉默认 status = REGISTERED，createdById 为当前用户，返回体包含编号、状态、登记时间
+      And 前端显示提示“投诉登记成功，编号：{complaintNo}”，跳转回投诉列表并高亮新纪录，失败时保持用户输入并突出错误
+    </criterion>
+    <criterion id="AC3" title="API 校验、权限与流水日志">
+      Given CITY_ADMIN 或 CITY_OPERATOR 角色携带有效 Token
+      When 调用 POST /api/complaints
+      Then CreateComplaintDto 使用 class-validator 验证字段格式、长度和枚举值（包括身份证号正则、手机号格式、详情最小长度、频道/类别枚举）
+      And 服务端在数据库事务中完成编号生成 + Complaint 创建 + WorkflowLog 记录（fromStatus=null → REGISTERED，action="create"）+ AuditLog（action=COMPLAINT_CREATE，包含创建人、渠道、编号）
+      And 其他角色或未登录用户访问会返回 403/401，并记录安全日志
+      And 所有持久化字段遵循项目命名规范（Prisma 字段 camelCase，数据库 snake_case），并继续复用 DataScopeService/TenantInterceptor 提供的租户上下文
+    </criterion>
+    <criterion id="AC4" title="草稿自动保存与快捷操作">
+      Given 用户在表单内输入内容但尚未提交
+      When 停留 30 秒或字段发生变更
+      Then 表单会将当前草稿（含 active Tab）序列化到 localStorage，带时间戳和当前用户 ID，最多保存最近 5 份草稿
+      And 返回页面时检测到草稿则弹窗提示是否恢复，恢复后仍保持 Tab 状态
+      And Ctrl+S 捕捉到浏览器事件后阻止默认行为并触发表单校验/保存；离开页面时若存在未保存变更则弹出确认提示，防止误关闭
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/prd/functional-requirements功能需求.md</path>
+        <title>功能需求 - 投诉登记与查询</title>
+        <section>3. 投诉登记与查询（Complaint Registration &amp; Query）</section>
+        <snippet>FR19-FR24 定义了市局用户登记来电、来信、来访和网络留言投诉的能力，要求登记时必须选择投诉类别，并为每个投诉件自动生成唯一编号。</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics/epic-3-投诉登记与受理.md</path>
+        <title>Epic 3: 投诉登记与受理</title>
+        <section>Story 3.1: 投诉登记表单设计与四渠道支持</section>
+        <snippet>Story 3.1 描述了包含四个渠道 Tab 的投诉登记表单、投诉人信息/投诉内容/分类信息三大分区，以及编号生成、状态设置为“已登记”和列表高亮展示的行为。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-3.md</path>
+        <title>Epic Technical Specification: 投诉登记与受理</title>
+        <section>System Architecture Alignment - Complaint 模块</section>
+        <snippet>技术规格文档定义了 Complaint 模块的后端结构（complaint.controller.ts、complaint.service.ts、DTOs）、前端页面（ComplaintList、ComplaintForm 等）以及 Complaint/WorkflowLog 数据模型与状态机规则。</snippet>
+      </doc>
+      <doc>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX Design Specification</title>
+        <section>5.1.1 市局：电话投诉登记并派发</section>
+        <snippet>该章节展示了市局工作人员在接听电话时通过“新建投诉”页面登记投诉的典型流程，并强调表单字段按对话顺序排列、自动保存草稿和成功反馈高亮新登记投诉等 UX 设计要点。</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>Data Architecture</title>
+        <section>核心数据模型 - Complaint &amp; WorkflowLog</section>
+        <snippet>数据架构文档定义了 Complaint 主表、WorkflowLog 流转日志及相关枚举，强调字段命名采用 Prisma 模型 camelCase 与数据库列 snake_case 的映射关系，并通过 WorkflowLog 追踪投诉状态变化。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>Complaint, WorkflowLog, Attachment</symbol>
+        <lines>61-120</lines>
+        <reason>定义投诉主表、流转日志与附件数据结构，是编号生成、状态机流转和附件关联的持久化基础。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+        <kind>service</kind>
+        <symbol>ComplaintService</symbol>
+        <lines>-</lines>
+        <reason>已实现 findAll/findOne 并集成 DataScopeService，本 Story 将在此基础上新增 create 与 generateComplaintNo 实现投诉登记逻辑。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.module.ts</path>
+        <kind>module</kind>
+        <symbol>ComplaintModule</symbol>
+        <lines>-</lines>
+        <reason>投诉模块入口，负责注册 ComplaintService 并导出给上层模块，本 Story 需在此处挂接 ComplaintController 与 AuditModule。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/interceptors/tenant.interceptor.ts</path>
+        <kind>interceptor</kind>
+        <symbol>TenantInterceptor</symbol>
+        <lines>-</lines>
+        <reason>根据 TenantContext 自动注入 organizationId 等过滤条件，ComplaintController 使用该拦截器以复用数据隔离能力。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/services/data-scope.service.ts</path>
+        <kind>service</kind>
+        <symbol>DataScopeService</symbol>
+        <lines>-</lines>
+        <reason>封装 buildWhereClause 逻辑，为 ComplaintService.findAll/findOne 提供租户过滤，本 Story 创建投诉时也需要遵守相同的数据隔离约束。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/audit/audit.service.ts</path>
+        <kind>service</kind>
+        <symbol>AuditService</symbol>
+        <lines>-</lines>
+        <reason>统一的审计日志服务，本 Story 需要在创建投诉时调用以记录 COMPLAINT_CREATE 行为。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/guards/jwt-auth.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>JwtAuthGuard</symbol>
+        <lines>-</lines>
+        <reason>JWT 鉴权守卫，ComplaintController 需通过 @UseGuards(JwtAuthGuard, RolesGuard) 保护创建接口，确保仅认证用户可访问。</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/guards/roles.guard.ts</path>
+        <kind>guard</kind>
+        <symbol>RolesGuard</symbol>
+        <lines>-</lines>
+        <reason>基于 UserRole 的 RBAC 守卫，用于限制只有 CITY_ADMIN/CITY_OPERATOR 角色可以访问投诉登记接口。</reason>
+      </artifact>
+      <artifact>
+        <path>packages/shared/src/types/prisma-enums.ts</path>
+        <kind>shared-types</kind>
+        <symbol>ComplaintStatus, ComplaintChannel, ComplaintCategory</symbol>
+        <lines>-</lines>
+        <reason>共享枚举定义，CreateComplaintDto 和前端 ComplaintForm 应统一依赖这些类型，而非重复声明常量。</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <node>
+        <package>@nestjs/common</package>
+        <version>^11.0.1</version>
+        <usage>提供 Controller 和 Service 装饰器、依赖注入与异常类型，用于 ComplaintController/ComplaintService 实现。</usage>
+      </node>
+      <node>
+        <package>@nestjs/core</package>
+        <version>^11.0.1</version>
+        <usage>提供 NestJS 应用核心与 Reflector 等工具，RolesGuard 依赖。</usage>
+      </node>
+      <node>
+        <package>@prisma/client</package>
+        <version>^7.0.1</version>
+        <usage>访问 Complaint、WorkflowLog 等模型，使用事务与类型安全查询实现编号生成与写入。</usage>
+      </node>
+      <node>
+        <package>class-validator</package>
+        <version>^0.14.3</version>
+        <usage>CreateComplaintDto 使用装饰器进行字段格式、长度、枚举值校验。</usage>
+      </node>
+      <node>
+        <package>class-transformer</package>
+        <version>^0.5.1</version>
+        <usage>配合 NestJS DTO 转换请求体，确保验证与序列化一致。</usage>
+      </node>
+      <react>
+        <package>react</package>
+        <version>^19.2.0</version>
+        <usage>实现 ComplaintCreatePage 与 ComplaintForm 等 React 组件。</usage>
+      </react>
+      <react>
+        <package>react-router-dom</package>
+        <version>^7.0.2</version>
+        <usage>在 App.tsx 中注册“新建投诉”页面路由，并处理导航与重定向。</usage>
+      </react>
+      <react>
+        <package>antd</package>
+        <version>^6.0.0</version>
+        <usage>使用 Tabs、Form、Input、Select、DatePicker 等组件构建投诉登记表单 UI。</usage>
+      </react>
+      <react>
+        <package>zustand</package>
+        <version>^5.0.8</version>
+        <usage>complaint.store.ts 使用 Zustand 管理草稿、最近创建投诉与列表高亮状态。</usage>
+      </react>
+      <react>
+        <package>axios</package>
+        <version>^1.13.2</version>
+        <usage>基于 apps/web/src/services/http.ts 封装投诉创建 API 请求。</usage>
+      </react>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>投诉编号生成必须在数据库事务内完成，按自然日重置序号并保证唯一性，避免并发场景下重复编号。</constraint>
+    <constraint>所有 Complaint 写入 API 使用 JWT + Roles 守卫保护，仅 CITY_ADMIN、CITY_OPERATOR 可以创建投诉，其他角色或未登录请求返回 401/403。</constraint>
+    <constraint>Complaint 创建时必须同时写入 WorkflowLog 初始记录（fromStatus = null, toStatus = REGISTERED, action = "create"），为后续受理与移交流程提供审计轨迹。</constraint>
+    <constraint>Controller/Service 分层：Controller 负责 DTO 验证与 RBAC，Service 负责事务、编号生成、调用 AuditService 并返回统一响应格式。</constraint>
+    <constraint>前端 ComplaintCreatePage 必须遵循 UX 规范的左右分栏布局与四渠道 Tab 切换，必填项以红色星号标记，并在未通过验证时禁用提交按钮。</constraint>
+    <constraint>草稿自动保存以 localStorage 为存储介质，键名需包含用户 ID 与 channel，最多保留最近 5 条草稿并在页面重新打开时提供恢复提示。</constraint>
+  </constraints>
+
+  <interfaces>
+    <api>
+      <name>POST /api/complaints</name>
+      <kind>REST endpoint</kind>
+      <signature>POST /api/complaints Body: CreateComplaintDto → { success: true, data: Complaint }</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+      <description>创建投诉记录，生成 complaintNo，设置 status=REGISTERED，并基于 TenantContext 关联 createdById 与 assignedOrgId。</description>
+    </api>
+    <function>
+      <name>ComplaintService.create</name>
+      <kind>service method</kind>
+      <signature>create(tenant: TenantContext, payload: CreateComplaintDto): Promise&lt;Complaint&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+      <description>在事务中生成唯一编号、创建 Complaint 与 WorkflowLog 记录，并调用 AuditService 记录 COMPLAINT_CREATE。</description>
+    </function>
+    <function>
+      <name>ComplaintService.findAll</name>
+      <kind>service method</kind>
+      <signature>findAll(tenant: TenantContext, params: ComplaintQueryParams): Promise&lt;{ items, total, page, pageSize }&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+      <description>基于 DataScopeService 构建带数据隔离的查询条件，提供列表视图所需的分页数据。</description>
+    </function>
+    <function>
+      <name>ComplaintService.findOne</name>
+      <kind>service method</kind>
+      <signature>findOne(tenant: TenantContext, id: string): Promise&lt;Complaint | null&gt;</signature>
+      <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+      <description>在数据隔离约束下查询单个投诉详情，并联结 assignedOrg、transferredOrg、createdBy、workflowLogs 与 attachments。</description>
+    </function>
+    <function>
+      <name>TenantInterceptor</name>
+      <kind>interceptor</kind>
+      <signature>intercept(context: ExecutionContext, next: CallHandler): Observable&lt;any&gt;</signature>
+      <path>apps/api/src/common/interceptors/tenant.interceptor.ts</path>
+      <description>从 JWT 中提取租户上下文信息，并注入到请求处理链路，用于 Complaint 模块中的数据隔离和审计。</description>
+    </function>
+    <api>
+      <name>createComplaint</name>
+      <kind>frontend service</kind>
+      <signature>createComplaint(payload: CreateComplaintPayload): Promise&lt;Complaint&gt;</signature>
+      <path>apps/web/src/services/complaint.ts</path>
+      <description>封装调用 POST /api/complaints 的前端服务方法，处理错误提示并返回创建成功的投诉实体。</description>
+    </api>
+    <component>
+      <name>ComplaintCreatePage / ComplaintForm</name>
+      <kind>React components</kind>
+      <signature>ComplaintCreatePage(): JSX.Element; ComplaintForm(props): JSX.Element</signature>
+      <path>apps/web/src/pages/complaint/ComplaintCreatePage.tsx</path>
+      <description>实现四渠道 Tab、分区表单布局和校验逻辑，集成草稿保存、Ctrl+S 快捷键与离开页面确认等交互。</description>
+    </component>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用 Jest + NestJS Testing Module 编写单元与集成测试，遵循 Arrange-Act-Assert 模式并通过 Supertest 进行 API 端到端验证；前端使用 Vitest + React Testing Library 测试组件交互行为，E2E 测试推荐使用 Playwright 或 Cypress 覆盖关键投诉登记流程。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/**/*.spec.ts</location>
+      <location>apps/api/test/complaint.e2e-spec.ts</location>
+      <location>apps/web/src/pages/complaint/**/*.test.tsx</location>
+      <location>apps/web/src/components/**/*.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea ac="AC1">
+        验证 ComplaintForm 初始渲染时默认选中“来电” Tab，切换 Tab 时 channel 字段值同步更新，必填字段为空时保存按钮保持禁用并显示错误提示。
+      </idea>
+      <idea ac="AC2">
+        针对 create API 编写单元和 e2e 测试，验证 complaintNo 格式为 TSYYYYMMDDNNNN 且在并发场景下保持唯一，status 默认 REGISTERED，响应体包含编号、状态和登记时间，并在列表视图中高亮新建投诉。
+      </idea>
+      <idea ac="AC3">
+        测试 CreateComplaintDto 的验证规则（姓名长度、手机号和身份证号格式、详情最小长度、频道/类别枚举值合法性），确保未登录或角色不匹配用户访问 POST /api/complaints 时返回 401/403，并创建正确的 WorkflowLog 与 AuditLog 条目。
+      </idea>
+      <idea ac="AC4">
+        为草稿自动保存逻辑编写前端单元测试，模拟输入变化与 30 秒计时，验证 localStorage 中持久化的草稿键包含用户 ID 与 channel；测试页面重新打开时的草稿恢复提示、Ctrl+S 快捷键触发保存以及离开页面前的未保存变更提醒。</idea>
+    </ideas>
+  </tests>
+</story-context>
+

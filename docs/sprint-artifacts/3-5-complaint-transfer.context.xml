@@ -1,0 +1,253 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>3</epicId>
+    <storyId>5</storyId>
+    <title>投诉移交功能</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-04</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/3-5-complaint-transfer.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>将非公安职责范围的投诉移交至督察、法制或纪检部门</iWant>
+    <soThat>由对应部门处理</soThat>
+    <tasks>
+### Task 1: 后端 API 实现 - 移交投诉端点(AC: 5, 6, 7, 8)
+- 在 complaint.controller.ts 添加 PUT :id/transfer 端点,仅允许市局角色访问
+- 创建 TransferComplaintDto (transferredOrgId, reason 字段)
+- 实现 transferComplaint 方法:验证状态、部门、更新记录、记录WorkflowLog、发送通知
+- 添加异常处理:投诉不存在、状态不允许、部门不存在、权限不足
+- E2E测试覆盖正常流程、权限验证、状态验证、表单验证
+
+### Task 2: 移交部门数据初始化(AC: 9)
+- 在 seed.ts 添加督察、法制、纪检三个 TRANSFER_DEPARTMENT 组织
+- 运行 seed 脚本确保数据存在
+- 验证可通过 GET /api/organizations?type=TRANSFER_DEPARTMENT 查询
+
+### Task 3: 前端服务扩展 - 移交 API 调用(AC: 5, 8)
+- 在 complaint.ts 添加 transferComplaint 方法
+- 在 organization.ts 添加 getTransferDepartments 方法
+- 添加错误处理,捕获并转换 API 错误
+
+### Task 4: 移交对话框组件实现(AC: 1, 2, 3, 4)
+- 在 ComplaintDetailDrawer 添加移交按钮(status=REGISTERED 且市局用户时显示)
+- 创建 TransferComplaintModal 组件(Modal 480px宽,表单包含部门选择和原因输入)
+- 实现移交部门下拉选项动态加载(useEffect从API获取)
+- 表单验证:transferredOrgId 必填,reason 必填且≥10字≤500字
+
+### Task 5: 移交确认与执行逻辑(AC: 5, 8)
+- 实现 handleTransfer 提交逻辑:调用 API、显示成功提示、关闭对话框、刷新详情页
+- 添加错误处理:403显示"仅市局用户可移交",400显示状态错误,其他显示"移交失败请重试"
+- 添加加载状态防止重复提交
+
+### Task 6: 状态刷新与 UI 更新(AC: 5)
+- 移交成功后调用 onRefresh 刷新详情页
+- 验证状态 Tag 更新为"已移交"
+- 验证流转历史显示移交记录
+- 验证移交按钮自动隐藏
+- 验证详情页显示移交部门和原因
+
+### Task 7: 单元测试与集成测试(AC: 1-9)
+- ComplaintService.transferComplaint 单元测试(正常流程、各种失败场景)
+- 前端移交功能 React Testing Library 测试(按钮显示/隐藏、对话框交互、表单验证、错误提示)
+- E2E 测试验证完整移交流程
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+AC1: 移交按钮显示条件 - 市局用户在投诉详情页,状态为REGISTERED时显示"移交"按钮(次按钮,位于"受理"按钮右侧)
+AC2: 非已登记状态不显示移交按钮 - 投诉状态不是REGISTERED时不显示移交按钮
+AC3: 移交对话框界面 - 点击移交按钮打开480px宽对话框,包含移交部门下拉(督察/法制/纪检)和移交原因文本域(必填≥10字)
+AC4: 移交表单验证 - 未选择部门或原因少于10字时禁用确认按钮或显示验证错误
+AC5: 移交操作执行 - 确认移交后状态更新为TRANSFERRED,设置transferredOrgId和transferReason,记录WorkflowLog,发送通知,显示成功提示,刷新详情页
+AC6: 移交操作权限验证 - 分县局用户尝试移交返回403 Forbidden错误
+AC7: 移交操作状态机验证 - 非REGISTERED状态投诉尝试移交返回400 Bad Request错误
+AC8: 移交失败错误处理 - API请求失败时显示"移交失败请重试"错误提示,状态保持不变
+AC9: 移交部门数据完整性 - 数据库存在督察/法制/纪检三个 TRANSFER_DEPARTMENT 类型组织,对话框下拉自动从数据库加载
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/epics/epic-3-投诉登记与受理.md</path>
+        <title>Epic 3: 投诉登记与受理</title>
+        <section>Story 3.5: 投诉移交功能</section>
+        <snippet>市局用户可以将非公安职责范围的投诉移交至督察、法制或纪检部门。移交对话框包含移交部门选择下拉和移交原因文本域(必填≥10字)。状态转换为REGISTERED→TRANSFERRED,记录WorkflowLog并发送通知。</snippet>
+      </doc>
+      <doc>
+        <path>docs/prd/functional-requirements功能需求.md</path>
+        <title>Functional Requirements</title>
+        <section>FR29: 投诉受理与派发</section>
+        <snippet>市局用户可以将非公安职责范围的投诉移交至督察/法制/纪检部门</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/novel-pattern-designs.md</path>
+        <title>Novel Pattern Designs</title>
+        <section>投诉状态机</section>
+        <snippet>状态转换规则: REGISTERED可转至ACCEPTED或TRANSFERRED。移交流程独立状态链:TRANSFERRED→TRANSFER_PROCESSING→TRANSFER_FEEDBACK→TRANSFER_COMPLETED。状态转换权限由TRANSITION_PERMISSIONS定义。</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/security-architecture.md</path>
+        <title>Security Architecture</title>
+        <section>授权策略</section>
+        <snippet>使用RolesGuard进行RBAC权限守卫。移交操作仅允许CITY_ADMIN和CITY_OPERATOR角色访问,通过@Roles装饰器配合@UseGuards实现。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/3-4-complaint-acceptance.md</path>
+        <title>Story 3.4: 投诉受理功能</title>
+        <section>Learnings from Previous Story</section>
+        <snippet>已实现的详情页操作按钮基础、受理按钮实现模式、Modal.confirm模式、状态转换模式、权限控制模式、错误处理模式、事务处理经验、测试模式、数据刷新机制均可复用。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>ComplaintController</symbol>
+        <lines>1-126</lines>
+        <reason>需在此添加PUT :id/transfer端点,参考acceptComplaint方法(103-125行)的实现模式,使用JwtAuthGuard和RolesGuard,仅允许CITY_ADMIN和CITY_OPERATOR角色</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.spec.ts</path>
+        <kind>test</kind>
+        <symbol>ComplaintService tests</symbol>
+        <lines>1-50</lines>
+        <reason>参考现有测试结构(tenant context、mock services、事务mock),为transferComplaint方法编写单元测试</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/dto/create-complaint.dto.ts</path>
+        <kind>dto</kind>
+        <symbol>CreateComplaintDto</symbol>
+        <lines>1-58</lines>
+        <reason>参考此DTO的class-validator装饰器使用模式,创建TransferComplaintDto(transferredOrgId, reason字段,reason需MinLength(10)和MaxLength(500)验证)</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/services/complaint.ts</path>
+        <kind>service</kind>
+        <symbol>complaint API services</symbol>
+        <lines>1-37</lines>
+        <reason>需添加transferComplaint方法,参考acceptComplaint(31-36行)的实现模式,使用PUT请求到/complaints/:id/transfer</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/services/organization.ts</path>
+        <kind>service</kind>
+        <symbol>organization API services</symbol>
+        <lines>1-108</lines>
+        <reason>需添加getTransferDepartments方法,参考getOrganizations(44-52行),使用query参数{type: 'TRANSFER_DEPARTMENT'}过滤移交部门</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx</path>
+        <kind>component</kind>
+        <symbol>ComplaintDetailDrawer</symbol>
+        <lines>1-100</lines>
+        <reason>需在此组件添加移交按钮和TransferComplaintModal,参考showActionButtons(56-59行)和handleAccept(62-93行)的实现模式</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <backend>
+        <framework>NestJS 11.x</framework>
+        <orm>Prisma 7.x (@prisma/client)</orm>
+        <validation>class-validator 0.14.x, class-transformer 0.5.x</validation>
+        <auth>@nestjs/jwt 11.x, @nestjs/passport 11.x, passport-jwt 4.x</auth>
+        <testing>@nestjs/testing 11.x, jest 30.x, supertest 7.x</testing>
+        <utilities>bcrypt 6.x, uuid 13.x</utilities>
+      </backend>
+      <frontend>
+        <framework>React 19.x</framework>
+        <ui>antd 6.x, @ant-design/icons 6.x</ui>
+        <http>axios 1.x</http>
+        <state>zustand 5.x</state>
+        <routing>react-router-dom 7.x</routing>
+        <testing>@testing-library/react 16.x, vitest 4.x</testing>
+        <utilities>dayjs 1.x</utilities>
+      </frontend>
+      <shared>
+        <package>@minyisuqiu/shared (workspace monorepo package)</package>
+      </shared>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>状态机验证(ADR-004): 移交操作必须遵循状态机规则REGISTERED→TRANSFERRED,在WorkflowService中集中管理状态转换逻辑</constraint>
+    <constraint>权限控制(NFR-S2): 仅市局用户(CITY_ADMIN, CITY_OPERATOR)可执行移交操作,使用NestJS RolesGuard在Controller层拦截</constraint>
+    <constraint>事务完整性(NFR-R3): 移交操作需同时更新Complaint状态、记录WorkflowLog、发送Notification,必须使用Prisma事务确保原子性</constraint>
+    <constraint>通知服务集成: 移交成功后需调用NotificationService向移交部门发送通知。通知内容示例:"投诉{complaintNumber}已移交至您的部门,请及时处理"</constraint>
+    <constraint>移交部门类型: 移交部门的OrganizationType为TRANSFER_DEPARTMENT,与普通单位(CITY/DISTRICT)区分,确保移交流程独立</constraint>
+    <constraint>UX一致性: 移交对话框遵循ux-design-specification.md#7.1.4规范,宽度480px,表单布局清晰简洁。移交按钮为次按钮(Default),受理按钮为主按钮</constraint>
+    <constraint>文件大小限制: 单个文件不超过200行(TypeScript/JavaScript),超过需拆分模块</constraint>
+    <constraint>测试覆盖率: E2E测试覆盖正常流程和各种失败场景,单元测试覆盖业务逻辑分支</constraint>
+  </constraints>
+  <interfaces>
+    <interface>
+      <name>PUT /api/complaints/:id/transfer</name>
+      <kind>REST endpoint</kind>
+      <signature>PUT /api/complaints/:id/transfer
+Request Body: { transferredOrgId: string, reason: string }
+Response: { success: true, data: Complaint, message: "已移交至{部门名称}" }
+Errors: 403 Forbidden (非市局用户), 400 Bad Request (状态不允许或部门不存在), 404 Not Found (投诉不存在)</signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+    </interface>
+    <interface>
+      <name>GET /api/organizations?type=TRANSFER_DEPARTMENT</name>
+      <kind>REST endpoint</kind>
+      <signature>GET /api/organizations?type=TRANSFER_DEPARTMENT
+Response: { success: true, data: Organization[] }
+Returns: 督察/法制/纪检三个移交部门</signature>
+      <path>apps/api/src/modules/organization/organization.controller.ts</path>
+    </interface>
+    <interface>
+      <name>TransferComplaintDto</name>
+      <kind>class interface</kind>
+      <signature>class TransferComplaintDto {
+  @IsUUID() @IsNotEmpty() transferredOrgId: string;
+  @IsString() @IsNotEmpty() @MinLength(10) @MaxLength(500) reason: string;
+}</signature>
+      <path>apps/api/src/modules/complaint/dto/transfer-complaint.dto.ts (待创建)</path>
+    </interface>
+    <interface>
+      <name>ComplaintService.transferComplaint</name>
+      <kind>function signature</kind>
+      <signature>async transferComplaint(tenant: TenantContext, id: string, dto: TransferComplaintDto): Promise&lt;Complaint&gt;
+验证当前状态为REGISTERED,验证transferredOrgId对应的部门存在且type为TRANSFER_DEPARTMENT,更新投诉记录,调用WorkflowService记录状态转换,调用NotificationService发送通知,使用Prisma事务确保原子性</signature>
+      <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+    </interface>
+    <interface>
+      <name>transferComplaint (frontend)</name>
+      <kind>function signature</kind>
+      <signature>async function transferComplaint(id: string, params: { transferredOrgId: string, reason: string }): Promise&lt;Complaint&gt;
+调用PUT /api/complaints/:id/transfer</signature>
+      <path>apps/web/src/services/complaint.ts</path>
+    </interface>
+    <interface>
+      <name>getTransferDepartments (frontend)</name>
+      <kind>function signature</kind>
+      <signature>async function getTransferDepartments(): Promise&lt;Organization[]&gt;
+调用GET /api/organizations?type=TRANSFER_DEPARTMENT</signature>
+      <path>apps/web/src/services/organization.ts</path>
+    </interface>
+  </interfaces>
+  <tests>
+    <standards>
+后端测试使用Jest 30.x和@nestjs/testing,遵循NestJS官方测试模式。单元测试(.spec.ts)与源文件同目录,E2E测试位于apps/api/test目录。使用mock services进行单元测试,真实数据库进行E2E测试。前端测试使用Vitest 4.x和@testing-library/react 16.x,测试文件与组件同目录(.test.tsx)。测试覆盖正常流程、边界条件、错误处理、权限验证。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/*.spec.ts - 后端单元测试</location>
+      <location>apps/api/test/*.e2e-spec.ts - 后端E2E测试</location>
+      <location>apps/web/src/**/*.test.tsx - 前端组件测试</location>
+    </locations>
+    <ideas>
+      <idea ac="AC1,AC2">测试移交按钮显示条件:市局用户+REGISTERED状态显示,其他情况隐藏</idea>
+      <idea ac="AC3">测试移交对话框打开后正确显示移交部门下拉和原因文本域</idea>
+      <idea ac="AC4">测试表单验证:未选择部门显示错误,原因少于10字显示错误</idea>
+      <idea ac="AC5">测试移交成功流程:状态更新为TRANSFERRED,WorkflowLog创建,Notification发送,详情页刷新</idea>
+      <idea ac="AC6">E2E测试分县局用户调用移交API返回403 Forbidden</idea>
+      <idea ac="AC7">E2E测试移交非REGISTERED状态投诉返回400 Bad Request</idea>
+      <idea ac="AC8">测试API失败时前端显示"移交失败请重试"错误提示</idea>
+      <idea ac="AC9">测试移交部门下拉选项从数据库动态加载督察/法制/纪检三个部门</idea>
+      <idea ac="AC5">单元测试transferComplaint方法:验证状态检查、部门验证、事务执行、通知发送逻辑</idea>
+      <idea ac="all">E2E测试完整移交流程:登录市局用户→创建REGISTERED投诉→打开详情页→点击移交→选择部门→填写原因→确认→验证状态更新和WorkflowLog</idea>
+    </ideas>
+  </tests>
+</story-context>

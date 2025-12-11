@@ -1,0 +1,125 @@
+# Implementation Plan
+
+- [ ] 1. Backend DTO and Validation Setup
+  - [ ] 1.1 Create StatusDistributionQueryDto with date range and organization validation
+    - Create `apps/api/src/modules/statistics/dto/status-distribution-query.dto.ts`
+    - Add startDate, endDate (required), organizationId (optional) fields
+    - Reuse @IsDateRange decorator for date validation
+    - _Requirements: 6.1, 6.2, 6.3_
+  - [ ] 1.2 Create StatusDistributionResponseDto with distribution metrics
+    - Create `apps/api/src/modules/statistics/dto/status-distribution-response.dto.ts`
+    - Define StatusDistributionDto with 11 metric fields
+    - Include total count and period info
+    - _Requirements: 6.1_
+  - [ ] 1.3 Write property test for date range validation
+    - **Property 6: Date Range Validation**
+    - **Validates: Requirements 6.2**
+  - [ ] 1.4 Write property test for date format validation
+    - **Property 7: Date Format Validation**
+    - **Validates: Requirements 6.3**
+
+- [ ] 2. Backend Status Distribution Service Implementation
+  - [ ] 2.1 Implement getStatusDistribution method in StatisticsService
+    - Add method to `apps/api/src/modules/statistics/statistics.service.ts`
+    - Apply tenant context filtering for data isolation
+    - Implement cache check with 5-minute TTL
+    - _Requirements: 1.2, 5.2, 7.2_
+  - [ ] 2.2 Implement status calculation logic
+    - Calculate all 11 status metrics using Prisma queries
+    - Handle transferred status via WorkflowLog lookup
+    - Return zero values for empty data sets
+    - _Requirements: 1.2, 6.5_
+  - [ ] 2.3 Write property test for status distribution calculation
+    - **Property 1: Status Distribution Calculation Correctness**
+    - **Validates: Requirements 1.2**
+  - [ ] 2.4 Write property test for data isolation
+    - **Property 4: Data Isolation for District Users**
+    - **Validates: Requirements 5.2, 5.3**
+  - [ ] 2.5 Write property test for cache behavior
+    - **Property 8: Cache Hit Behavior**
+    - **Validates: Requirements 7.2**
+
+- [ ] 3. Backend API Controller Implementation
+  - [ ] 3.1 Add status-distribution endpoint to StatisticsController
+    - Add GET /statistics/status-distribution route
+    - Apply JwtAuthGuard for authentication
+    - Extract tenant context using @CurrentTenant decorator
+    - _Requirements: 6.1, 6.6_
+  - [ ] 3.2 Implement error handling
+    - Return INVALID_DATE_RANGE for end < start
+    - Return ORGANIZATION_NOT_FOUND for invalid org ID
+    - Return standard error response format
+    - _Requirements: 6.2, 6.3, 6.4_
+  - [ ] 3.3 Write property test for API response structure
+    - **Property 5: API Response Structure Validity**
+    - **Validates: Requirements 6.1**
+
+- [ ] 4. Checkpoint - Backend Tests
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 5. Frontend API Service Integration
+  - [ ] 5.1 Add StatusDistribution types to statistics service
+    - Extend `apps/web/src/services/statistics.ts`
+    - Define StatusDistributionResponse interface
+    - Define StatusDistribution interface with 11 fields
+    - _Requirements: 6.1_
+  - [ ] 5.2 Implement fetchStatusDistribution function
+    - Call GET /api/statistics/status-distribution
+    - Handle error responses
+    - Implement 5-minute client-side cache
+    - _Requirements: 6.1, 7.2_
+
+- [ ] 6. Frontend StatusDistribution Page Implementation
+  - [ ] 6.1 Create StatusDistribution page component
+    - Create `apps/web/src/pages/statistics/StatusDistribution.tsx`
+    - Implement filter section with DatePicker.RangePicker and Select
+    - Add Query and Reset buttons
+    - Implement loading and empty states
+    - _Requirements: 2.1, 2.2, 2.3, 2.4_
+  - [ ] 6.2 Implement column chart component
+    - Use @ant-design/charts Column component
+    - Configure X-axis (status types) and Y-axis (counts)
+    - Apply color mapping based on status type
+    - Add tooltip interaction
+    - Implement PNG export functionality
+    - _Requirements: 3.1, 3.2, 3.3, 3.4_
+  - [ ] 6.3 Write property test for color mapping
+    - **Property 3: Color Mapping Correctness**
+    - **Validates: Requirements 3.2**
+  - [ ] 6.4 Implement table component
+    - Use Ant Design Table with Status Type, Count, Percentage columns
+    - Display all 11 metrics as rows
+    - Implement Excel export functionality
+    - _Requirements: 4.1, 4.2, 4.3_
+  - [ ] 6.5 Write property test for percentage calculation
+    - **Property 2: Percentage Calculation Invariant**
+    - **Validates: Requirements 1.3**
+  - [ ] 6.6 Implement view toggle
+    - Use Ant Design Segmented component
+    - Default to chart view
+    - Preserve filter state on toggle
+    - _Requirements: 8.1, 8.2_
+  - [ ] 6.7 Write property test for view toggle state preservation
+    - **Property 9: View Toggle State Preservation**
+    - **Validates: Requirements 8.1**
+
+- [ ] 7. Frontend Data Isolation and Permissions
+  - [ ] 7.1 Implement organization filter behavior
+    - City bureau users: show all units + "All Units" option
+    - District bureau users: disable filter, show only own unit
+    - Auto-apply user's organization on load
+    - _Requirements: 2.5, 5.1_
+
+- [ ] 8. Frontend Route Integration
+  - [ ] 8.1 Add route to App.tsx
+    - Path: /statistics/status-distribution
+    - Component: StatusDistribution
+    - Require authentication
+    - _Requirements: 1.1_
+  - [ ] 8.2 Add navigation menu entry
+    - Add "办理状态统计" menu item
+    - Use PieChartOutlined icon
+    - _Requirements: 1.1_
+
+- [ ] 9. Final Checkpoint - All Tests
+  - Ensure all tests pass, ask the user if questions arise.

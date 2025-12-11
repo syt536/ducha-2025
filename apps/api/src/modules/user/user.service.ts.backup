@@ -1,0 +1,572 @@
+import {
+  Injectable,
+  ConflictException,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  Logger,
+} from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { PasswordService } from '../auth/password.service';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+import {
+  UserRole,
+  UserStatus,
+  ROLE_LABELS,
+  canAssignRole,
+  getAssignableRoles,
+  generateRandomPassword,
+  TenantContext,
+} from '@minyisuqiu/shared';
+import { TokenBlacklistService } from '../auth/token-blacklist.service';
+import { AuditService } from '../audit/audit.service';
+import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
+import { CreateAuditLogDto } from '../audit/dto/create-audit-log.dto';
+import { ListUsersQueryDto } from './dto/list-users.query.dto';
+import type { Prisma } from '@prisma/client';
+import { ResetPasswordResponseDto } from './dto/reset-password-response.dto';
+import { DataScopeService } from '../../common/services/data-scope.service';
+
+interface ForceLogoutContext {
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+/**
+ * 用户服务
+ * AC2: 创建用户时验证密码复杂度
+ * AC4: 密码存储前先验证复杂度，通过后再哈希
+ * AC5: 系统管理员创建新用户时必须满足复杂度要求
+ *
+ * 注意: 本服务为基础实现，完整功能将在 Epic 2 中扩展
+ */
+@Injectable()
+export class UserService {
+  private readonly logger = new Logger(UserService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwordService: PasswordService,
+    private readonly tokenBlacklistService: TokenBlacklistService,
+    private readonly auditService: AuditService,
+    private readonly dataScopeService: DataScopeService,
+  ) {}
+
+  /**
+   * 创建新用户
+   * AC4: 密码存储前先验证复杂度，通过后再哈希
+   * AC5: 系统管理员创建新用户时必须满足复杂度要求
+   *
+   * @param createUserDto 创建用户 DTO
+   * @returns 创建的用户信息（不含密码）
+   */
+  async create(operator: AuthenticatedUser, createUserDto: CreateUserDto) {
+    const { password, username, role, organizationId, ...userData } = createUserDto;
+
+    await this.ensureOrganizationScope(operator, organizationId);
+    this.ensureRoleAssignment(operator, role);
+
+    // 验证密码复杂度（双重保险，DTO 层已验证）
+    const validation = this.passwordService.validatePasswordStrength(password);
+    if (!validation.isValid) {
+      throw new BadRequestException(validation.errors.join('; '));
+    }
+
+    // 检查用户名是否已存在
+    const existingUser = await this.prisma.user.findUnique({
+      where: { username },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('用户名已存在');
+    }
+
+    // 哈希密码
+    const hashedPassword = await this.passwordService.hashPassword(password);
+
+    // 创建用户
+    const user = await this.prisma.user.create({
+      data: {
+        username,
+        password: hashedPassword,
+        status: UserStatus.ACTIVE,
+        role,
+        organizationId,
+        ...userData,
+      },
+      select: {
+        id: true,
+        username: true,
+        realName: true,
+        phone: true,
+        email: true,
+        organizationId: true,
+        role: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+
+    return user;
+  }
+
+  async resetPassword(
+    operator: AuthenticatedUser,
+    userId: string,
+  ): Promise<ResetPasswordResponseDto> {
+    if (operator.userId === userId) {
+      throw new BadRequestException('不能重置当前登录用户的密码');
+    }
+
+    const targetUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        organizationId: true,
+      },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('用户不存在或无权访问');
+    }
+
+    if (
+      operator.role === UserRole.DISTRICT_ADMIN &&
+      operator.organizationId !== targetUser.organizationId
+    ) {
+      throw new ForbiddenException('用户不存在或无权访问');
+    }
+
+    const newPassword = this.generateStrongPassword();
+    const hashedPassword = await this.passwordService.hashPassword(newPassword);
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        password: hashedPassword,
+      },
+    });
+
+    const expiresAt = this.tokenBlacklistService.getDefaultExpirationDate();
+    this.tokenBlacklistService.blacklistUser(userId, expiresAt);
+
+    await this.safeAuditLog({
+      action: 'PASSWORD_RESET',
+      resourceType: 'user',
+      resourceId: userId,
+      userId: operator.userId,
+      details: {
+        targetUsername: targetUser.username,
+        targetOrganizationId: targetUser.organizationId,
+        operatorOrganizationId: operator.organizationId,
+      },
+    });
+
+    return new ResetPasswordResponseDto({
+      newPassword,
+      message: '密码重置成功，请尽快通知用户并提醒其首次登录后修改密码',
+    });
+  }
+
+  /**
+   * 获取用户列表
+   * AC8: 数据隔离应用于用户列表 - 分县局管理员只返回本单位用户
+   *
+   * @param operator - 操作者信息
+   * @param query - 查询参数
+   * @param tenant - 可选的租户上下文 (用于更精细的数据隔离)
+   */
+  async findAll(
+    operator: AuthenticatedUser,
+    query: ListUsersQueryDto,
+    tenant?: TenantContext,
+  ) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+
+    // 构建基础查询条件
+    const baseWhere: Prisma.UserWhereInput = {};
+
+    if (query.role) {
+      baseWhere.role = query.role;
+    }
+
+    if (query.status) {
+      baseWhere.status = query.status;
+    }
+
+    // 如果提供了 tenant，使用 DataScopeService 构建数据隔离条件
+    // 否则使用旧的 operator 逻辑 (向后兼容)
+    let where: Prisma.UserWhereInput;
+
+    if (tenant) {
+      // AC8: 使用 DataScopeService 进行数据隔离
+      where = this.dataScopeService.buildWhereClause(
+        tenant,
+        baseWhere,
+        'organizationId',
+      );
+
+      // 如果有全局访问权限且提供了 organizationId 筛选，应用该筛选
+      if (
+        this.dataScopeService.hasGlobalAccess(tenant) &&
+        query.organizationId
+      ) {
+        where.organizationId = query.organizationId;
+      }
+    } else {
+      // 向后兼容：使用 operator.role 判断
+      where = { ...baseWhere };
+      if (operator.role === UserRole.DISTRICT_ADMIN) {
+        where.organizationId = operator.organizationId;
+      } else if (query.organizationId) {
+        where.organizationId = query.organizationId;
+      }
+    }
+
+    const [items, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: {
+          id: true,
+          username: true,
+          realName: true,
+          phone: true,
+          email: true,
+          organizationId: true,
+          role: true,
+          status: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  /**
+   * 获取下拉所需元数据
+   */
+  async getMeta(operator: AuthenticatedUser) {
+    const accessibleOrganizations = await this.collectAccessibleOrganizations(operator);
+
+    return {
+      organizations: accessibleOrganizations.map((org) => ({
+        id: org.id,
+        name: org.name,
+      })),
+      roles: getAssignableRoles(operator.role),
+    };
+  }
+
+  async update(
+    operator: AuthenticatedUser,
+    userId: string,
+    updateUserDto: UpdateUserDto,
+  ) {
+    const targetUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        organizationId: true,
+        role: true,
+        phone: true,
+        email: true,
+        status: true,
+      },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    // AC4: 数据隔离校验 - 分县局管理员只能修改本单位用户
+    if (
+      operator.role === UserRole.DISTRICT_ADMIN &&
+      operator.organizationId !== targetUser.organizationId
+    ) {
+      throw new ForbiddenException('无权访问该用户');
+    }
+
+    // AC3: 角色修改权限校验
+    if (updateUserDto.role) {
+      if (operator.userId === userId) {
+        throw new ForbiddenException('不能修改自己的角色');
+      }
+      this.ensureRoleAssignment(operator, updateUserDto.role);
+    }
+
+    // AC12: 不能禁用当前登录用户
+    if (updateUserDto.status === UserStatus.DISABLED && operator.userId === userId) {
+      throw new BadRequestException('不能禁用当前登录用户');
+    }
+
+    const previousStatus = targetUser.status;
+    const newStatus = updateUserDto.status;
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        realName: updateUserDto.realName ?? undefined,
+        phone: updateUserDto.phone ?? undefined,
+        email: updateUserDto.email ?? undefined,
+        ...(updateUserDto.role ? { role: updateUserDto.role } : {}),
+        ...(updateUserDto.status ? { status: updateUserDto.status } : {}),
+      },
+      select: {
+        id: true,
+        username: true,
+        realName: true,
+        phone: true,
+        email: true,
+        organizationId: true,
+        role: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+
+    // AC8: 禁用用户时强制下线
+    if (
+      previousStatus === UserStatus.ACTIVE &&
+      newStatus === UserStatus.DISABLED
+    ) {
+      const expiresAt = this.tokenBlacklistService.getDefaultExpirationDate();
+      this.tokenBlacklistService.blacklistUser(userId, expiresAt);
+      this.logger.log(`用户 ${targetUser.username} 已禁用并强制下线`);
+    }
+
+    return updated;
+  }
+
+  /**
+   * 管理员强制下线用户
+   */
+  async forceLogout(
+    admin: AuthenticatedUser,
+    targetUserId: string,
+    context?: ForceLogoutContext,
+  ): Promise<void> {
+    if (admin.userId === targetUserId) {
+      throw new BadRequestException('不能强制下线自己');
+    }
+
+    const targetUser = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: {
+        id: true,
+        username: true,
+        organizationId: true,
+        status: true,
+      },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    if (targetUser.status !== UserStatus.ACTIVE) {
+      throw new BadRequestException('仅可强制下线处于 ACTIVE 状态的用户');
+    }
+
+    const isSystemAdmin = admin.role === UserRole.SYSTEM_ADMIN;
+    const isCityAdmin = admin.role === UserRole.CITY_ADMIN;
+    const isDistrictAdmin = admin.role === UserRole.DISTRICT_ADMIN;
+
+    if (!isSystemAdmin && !isCityAdmin && !isDistrictAdmin) {
+      throw new ForbiddenException('当前账号无权执行强制下线');
+    }
+
+    if (!isSystemAdmin && !isCityAdmin && admin.organizationId !== targetUser.organizationId) {
+      throw new ForbiddenException('DISTRICT_ADMIN 只能强制下线本单位用户');
+    }
+
+    const expiresAt = this.tokenBlacklistService.getDefaultExpirationDate();
+    this.tokenBlacklistService.blacklistUser(targetUserId, expiresAt);
+
+    await this.safeAuditLog({
+      action: 'FORCE_LOGOUT',
+      resourceType: 'user',
+      resourceId: targetUser.id,
+      userId: admin.userId,
+      ipAddress: context?.ipAddress,
+      userAgent: context?.userAgent,
+      details: {
+        targetUsername: targetUser.username,
+        targetOrganizationId: targetUser.organizationId,
+        operatorOrganizationId: admin.organizationId,
+      },
+    });
+  }
+
+  private ensureRoleAssignment(operator: AuthenticatedUser, targetRole: UserRole): void {
+    if (!canAssignRole(operator.role, targetRole)) {
+      throw new ForbiddenException(
+        `当前角色无权分配 ${ROLE_LABELS[targetRole] ?? targetRole} 角色`,
+      );
+    }
+  }
+
+  private async ensureOrganizationScope(
+    operator: AuthenticatedUser,
+    targetOrganizationId: string,
+  ): Promise<void> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: targetOrganizationId },
+      select: { id: true, parentId: true },
+    });
+
+    if (!organization) {
+      throw new BadRequestException('所属组织不存在');
+    }
+
+    if (operator.role !== UserRole.DISTRICT_ADMIN) {
+      return;
+    }
+
+    if (organization.id === operator.organizationId) {
+      return;
+    }
+
+    let parentId = organization.parentId;
+    while (parentId) {
+      if (parentId === operator.organizationId) {
+        return;
+      }
+      const parent = await this.prisma.organization.findUnique({
+        where: { id: parentId },
+        select: { id: true, parentId: true },
+      });
+      if (!parent) {
+        break;
+      }
+      parentId = parent.parentId;
+      if (parent.id === operator.organizationId) {
+        return;
+      }
+    }
+
+    throw new ForbiddenException('DISTRICT_ADMIN 仅能为本单位及子部门创建用户');
+  }
+
+  private async collectAccessibleOrganizations(operator: AuthenticatedUser) {
+    const organizations = await this.prisma.organization.findMany({
+      select: { id: true, name: true, parentId: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+
+    if (operator.role !== UserRole.DISTRICT_ADMIN) {
+      return organizations;
+    }
+
+    const byParent = new Map<string | null, typeof organizations>();
+    organizations.forEach((org) => {
+      const key = org.parentId ?? null;
+      if (!byParent.has(key)) {
+        byParent.set(key, []);
+      }
+      byParent.get(key)!.push(org);
+    });
+
+    const root = organizations.find((org) => org.id === operator.organizationId);
+    if (!root) {
+      return [];
+    }
+
+    const result: typeof organizations = [];
+    const traverse = (node: typeof root) => {
+      result.push(node);
+      const children = byParent.get(node.id) ?? [];
+      children.forEach(traverse);
+    };
+
+    traverse(root);
+    return result;
+  }
+
+  private async safeAuditLog(entry: CreateAuditLogDto): Promise<void> {
+    try {
+      await this.auditService.log(entry);
+    } catch (error) {
+      this.logger.warn(
+        `Audit logging failed for action ${entry.action}: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
+      );
+    }
+  }
+
+  /**
+   * AC4: Batch disable users by organization and clear their sessions
+   * Called when organization is disabled (cascade operation)
+   *
+   * @param organizationId - ID of the organization being disabled
+   * @returns Array of disabled user IDs for audit logging
+   */
+  async disableByOrganization(organizationId: string): Promise<string[]> {
+    // Find all ACTIVE users in the organization
+    const activeUsers = await this.prisma.user.findMany({
+      where: {
+        organizationId,
+        status: UserStatus.ACTIVE,
+      },
+      select: {
+        id: true,
+        username: true,
+      },
+    });
+
+    if (activeUsers.length === 0) {
+      return [];
+    }
+
+    // Batch update all users to DISABLED status
+    await this.prisma.user.updateMany({
+      where: {
+        id: { in: activeUsers.map(u => u.id) },
+      },
+      data: {
+        status: UserStatus.DISABLED,
+      },
+    });
+
+    // Clear sessions for each user (force logout)
+    const expiresAt = this.tokenBlacklistService.getDefaultExpirationDate();
+    activeUsers.forEach(user => {
+      this.tokenBlacklistService.blacklistUser(user.id, expiresAt);
+      this.logger.log(`用户 ${user.username} (ID: ${user.id}) 因组织停用被禁用并强制下线`);
+    });
+
+    return activeUsers.map(u => u.id);
+  }
+
+  private generateStrongPassword(): string {
+    let password = generateRandomPassword(8);
+    let validation = this.passwordService.validatePasswordStrength(password);
+
+    let guard = 0;
+    while (!validation.isValid && guard < 5) {
+      password = generateRandomPassword(8);
+      validation = this.passwordService.validatePasswordStrength(password);
+      guard += 1;
+    }
+
+    if (!validation.isValid) {
+      throw new BadRequestException(validation.errors.join('; '));
+    }
+
+    return password;
+  }
+}

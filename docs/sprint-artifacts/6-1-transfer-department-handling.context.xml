@@ -1,0 +1,222 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>6</epicId>
+    <storyId>1</storyId>
+    <title>移交部门办理流程</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-09</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/6-1-transfer-department-handling.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>移交部门用户（督察/法制/纪检）</asA>
+    <iWant>查看移交给我的投诉并提交处理反馈</iWant>
+    <soThat>完成移交业务处理</soThat>
+    <tasks>
+      <task id="1" title="后端服务 - 移交办理方法实现" acs="4,5,8,9,10">
+        <subtask id="1.1">在 complaint-workflow.service.ts 添加 startTransferProcessing 和 submitTransferFeedback 方法</subtask>
+        <subtask id="1.2">实现 startTransferProcessing: TRANSFERRED → TRANSFER_PROCESSING，记录 WorkflowLog 和 AuditLog</subtask>
+        <subtask id="1.3">实现 submitTransferFeedback: TRANSFER_PROCESSING → TRANSFER_FEEDBACK，保存反馈内容、附件，发送通知</subtask>
+      </task>
+      <task id="2" title="后端 DTO 和控制器" acs="7,8,9">
+        <subtask id="2.1">创建 TransferFeedbackDto: feedbackContent (string, required, maxLength 2000), attachmentIds (optional string[])</subtask>
+        <subtask id="2.2">在 ComplaintController 添加 GET /complaints/transfer, PUT /complaints/:id/transfer-start, PUT /complaints/:id/transfer-feedback</subtask>
+        <subtask id="2.3">实现移交列表查询逻辑，复用 findAll 方法增加 transferredOrgId 过滤</subtask>
+      </task>
+      <task id="3" title="后端数据隔离实现" acs="6">
+        <subtask id="3.1">移交查询强制过滤 transferredOrgId = 当前用户部门</subtask>
+        <subtask id="3.2">操作时验证 transferredOrgId 匹配</subtask>
+        <subtask id="3.3">验证 TRANSFER_OPERATOR 角色权限</subtask>
+      </task>
+      <task id="4" title="后端状态机扩展" acs="4,5,10">
+        <subtask id="4.1">state-machine.ts 已包含移交状态转换规则（已完成）</subtask>
+        <subtask id="4.2">添加 WorkflowAction 枚举值: TRANSFER_START, TRANSFER_FEEDBACK（如需）</subtask>
+      </task>
+      <task id="5" title="后端单元测试" acs="4,5,6,10">
+        <subtask id="5.1">测试 startTransferProcessing 成功/失败场景</subtask>
+        <subtask id="5.2">测试 submitTransferFeedback 成功/带附件/状态校验</subtask>
+        <subtask id="5.3">测试数据隔离、WorkflowLog 记录、通知发送</subtask>
+      </task>
+      <task id="6" title="前端 API 服务扩展" acs="7,8,9">
+        <subtask id="6.1">在 complaint.ts 添加 getTransferComplaints, startTransferProcessing, submitTransferFeedback 方法</subtask>
+      </task>
+      <task id="7" title="前端工作台移交待办卡片" acs="1">
+        <subtask id="7.1">在 DashboardPage 添加移交待办卡片，仅对 TRANSFER_HANDLER 显示</subtask>
+        <subtask id="7.2">卡片点击跳转到移交投诉列表</subtask>
+      </task>
+      <task id="8" title="前端移交投诉列表页面" acs="2">
+        <subtask id="8.1">创建 TransferComplaintList.tsx，复用 ComplaintList 组件结构</subtask>
+        <subtask id="8.2">添加路由 /complaints/transfer，权限 TRANSFER_HANDLER</subtask>
+      </task>
+      <task id="9" title="前端移交办理操作组件" acs="3,4,5">
+        <subtask id="9.1">创建 TransferStartModal.tsx 确认对话框</subtask>
+        <subtask id="9.2">创建 TransferFeedbackModal.tsx 反馈表单（文本域 + 附件上传）</subtask>
+        <subtask id="9.3">在 ComplaintDetailDrawer 集成移交操作按钮</subtask>
+      </task>
+      <task id="10" title="前端类型定义扩展">
+        <subtask id="10.1">确认 ComplaintStatus 包含移交状态</subtask>
+        <subtask id="10.2">添加 TransferFeedbackParams 接口</subtask>
+        <subtask id="10.3">更新 ComplaintStatusTag 支持移交状态显示</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="1" title="工作台移交待办卡片" frs="FR61">
+      <given>移交部门用户登录</given>
+      <when>进入工作台</when>
+      <then>显示"移交待办"卡片，统计本部门未办结的移交投诉数量（TRANSFERRED + TRANSFER_PROCESSING），点击跳转移交列表</then>
+    </ac>
+    <ac id="2" title="移交投诉列表" frs="FR61">
+      <given>移交部门用户点击"移交待办"</given>
+      <when>进入移交投诉列表</when>
+      <then>仅显示 transferredOrgId = 本部门的投诉，支持状态筛选，显示编号、摘要、移交时间、状态</then>
+    </ac>
+    <ac id="3" title="移交投诉详情查看" frs="FR62">
+      <given>用户点击移交投诉</given>
+      <when>查看详情</when>
+      <then>显示完整投诉信息；TRANSFERRED 显示"开始办理"按钮；TRANSFER_PROCESSING 显示"提交反馈"按钮</then>
+    </ac>
+    <ac id="4" title="开始移交办理" frs="FR62">
+      <given>状态为 TRANSFERRED</given>
+      <when>点击"开始办理"并确认</when>
+      <then>状态更新为 TRANSFER_PROCESSING，记录 WorkflowLog，显示成功提示</then>
+    </ac>
+    <ac id="5" title="提交移交反馈" frs="FR63">
+      <given>状态为 TRANSFER_PROCESSING</given>
+      <when>点击"提交反馈"并填写处理结果</when>
+      <then>状态更新为 TRANSFER_FEEDBACK，记录 WorkflowLog，向市局发送通知，显示成功提示</then>
+    </ac>
+    <ac id="6" title="数据隔离验证" frs="Security">
+      <given>移交部门 A 的用户</given>
+      <when>尝试访问移交部门 B 的投诉</when>
+      <then>返回 404 或空列表，不显示任何非本部门数据</then>
+    </ac>
+    <ac id="7" title="API契约 - 移交列表端点">
+      <endpoint>GET /api/complaints/transfer</endpoint>
+      <permission>TRANSFER_OPERATOR (TRANSFER_HANDLER)</permission>
+      <response>ComplaintListResponse（仅返回 transferredOrgId = 当前用户部门）</response>
+    </ac>
+    <ac id="8" title="API契约 - 开始办理端点">
+      <endpoint>PUT /api/complaints/:id/transfer-start</endpoint>
+      <permission>TRANSFER_OPERATOR</permission>
+      <precondition>status = TRANSFERRED</precondition>
+      <postcondition>status = TRANSFER_PROCESSING</postcondition>
+    </ac>
+    <ac id="9" title="API契约 - 提交反馈端点">
+      <endpoint>PUT /api/complaints/:id/transfer-feedback</endpoint>
+      <permission>TRANSFER_OPERATOR</permission>
+      <requestBody>{ feedbackContent: string, attachmentIds?: string[] }</requestBody>
+      <precondition>status = TRANSFER_PROCESSING</precondition>
+      <postcondition>status = TRANSFER_FEEDBACK</postcondition>
+    </ac>
+    <ac id="10" title="状态校验">
+      <given>用户调用开始办理或提交反馈 API</given>
+      <when>投诉状态不符合前置条件</when>
+      <then>返回 400 BadRequest，错误消息指明当前状态不允许此操作</then>
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-6-移交流程.md" title="Epic 6: 移交流程" section="Story 6.1" snippet="定义移交部门办理流程的用户故事和验收标准，状态转换 TRANSFERRED → TRANSFER_PROCESSING → TRANSFER_FEEDBACK"/>
+      <doc path="docs/sprint-artifacts/tech-spec-epic-6.md" title="Epic 6 技术规格" section="Full Document" snippet="完整技术设计：APIs、状态机、DTOs、测试策略、数据隔离方案"/>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="1. 投诉状态机" snippet="STATE_TRANSITIONS 定义，包含移交状态 TRANSFERRED → TRANSFER_PROCESSING → TRANSFER_FEEDBACK → TRANSFER_COMPLETED"/>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="3. 多租户数据隔离" snippet="TenantContext 和数据过滤服务实现，支持 transferredOrgId 过滤"/>
+      <doc path="docs/architecture/security-architecture.md" title="Security Architecture" section="授权策略" snippet="RBAC 权限守卫实现，RolesGuard 和 @Roles 装饰器使用模式"/>
+      <doc path="docs/ux-design-specification.md" title="UX Design Specification" section="UI Components" snippet="Ant Design 组件使用规范，中文配置"/>
+    </docs>
+    <code>
+      <file path="apps/api/src/modules/complaint/complaint-workflow.service.ts" kind="service" symbol="ComplaintWorkflowService" reason="主要扩展目标：添加 startTransferProcessing 和 submitTransferFeedback 方法，参考现有 startProcessing、submitFeedback 实现模式"/>
+      <file path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" reason="添加移交相关端点：GET /complaints/transfer, PUT /:id/transfer-start, PUT /:id/transfer-feedback"/>
+      <file path="apps/api/src/modules/workflow/state-machine.ts" kind="config" symbol="STATE_TRANSITIONS" reason="已包含移交状态转换规则，无需修改"/>
+      <file path="apps/api/src/modules/workflow/workflow.service.ts" kind="service" symbol="WorkflowService.ensureTransitionAllowed" reason="复用状态转换验证方法"/>
+      <file path="apps/api/src/modules/complaint/dto/transfer-complaint.dto.ts" kind="dto" symbol="TransferComplaintDto" reason="参考 DTO 结构，创建 TransferFeedbackDto"/>
+      <file path="apps/api/src/modules/complaint/dto/complete-complaint.dto.ts" kind="dto" symbol="CompleteComplaintDto" reason="参考 DTO 验证模式：@IsEnum、@IsOptional、@IsString、@MaxLength"/>
+      <file path="apps/api/src/modules/complaint/complaint.utils.ts" kind="util" symbol="CREATED_COMPLAINT_SELECT" reason="复用 Prisma select 对象"/>
+      <file path="apps/web/src/services/complaint.ts" kind="service" lines="1-350" reason="前端 API 服务，添加 getTransferComplaints、startTransferProcessing、submitTransferFeedback 方法"/>
+      <file path="apps/web/src/pages/dashboard/DashboardPage.tsx" kind="page" symbol="DashboardPage" reason="添加移交待办卡片，当前为简单工作台页面"/>
+      <file path="apps/web/src/components/business/complaint/CompleteModal.tsx" kind="component" symbol="CompleteModal" reason="参考 Modal 组件结构，创建 TransferStartModal 和 TransferFeedbackModal"/>
+      <file path="apps/web/src/components/business/complaint/ComplaintStatusTag.tsx" kind="component" symbol="ComplaintStatusTag" reason="确认支持移交状态显示"/>
+    </code>
+    <dependencies>
+      <ecosystem name="node">
+        <package name="@nestjs/common" version="^11.0.1"/>
+        <package name="@nestjs/core" version="^11.0.1"/>
+        <package name="@prisma/client" version="^7.0.1"/>
+        <package name="class-validator" version="^0.14.3"/>
+        <package name="class-transformer" version="^0.5.1"/>
+        <package name="date-fns" version="^4.1.0"/>
+      </ecosystem>
+      <ecosystem name="web">
+        <package name="react" version="^19.2.0"/>
+        <package name="antd" version="^6.0.0"/>
+        <package name="@ant-design/icons" version="^6.1.0"/>
+        <package name="axios" version="^1.13.2"/>
+        <package name="react-router-dom" version="^7.0.2"/>
+        <package name="zustand" version="^5.0.8"/>
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture">遵循 NestJS 模块化架构，在现有 complaint 模块中扩展，不新建独立模块</constraint>
+    <constraint type="state-machine">状态转换必须通过 WorkflowService.ensureTransitionAllowed 验证</constraint>
+    <constraint type="data-isolation">移交查询强制过滤 transferredOrgId = 当前用户 organizationId</constraint>
+    <constraint type="transaction">状态更新、WorkflowLog 记录、通知发送必须在同一 Serializable 事务中执行</constraint>
+    <constraint type="permission">移交操作仅限 TRANSFER_HANDLER (TRANSFER_OPERATOR) 角色</constraint>
+    <constraint type="file-size">TypeScript 文件不超过 200 行，按需拆分</constraint>
+    <constraint type="notification">提交反馈时向市局发送 TRANSFER_FEEDBACK_SUBMITTED 类型通知</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="GET /api/complaints/transfer" kind="REST endpoint" path="apps/api/src/modules/complaint/complaint.controller.ts">
+      <signature>@Get('transfer') @Roles(UserRole.TRANSFER_HANDLER) async getTransferComplaints(@CurrentTenant() tenant, @Query() query)</signature>
+      <response>ApiResponse&lt;ComplaintListResponse&gt;</response>
+    </interface>
+    <interface name="PUT /api/complaints/:id/transfer-start" kind="REST endpoint" path="apps/api/src/modules/complaint/complaint.controller.ts">
+      <signature>@Put(':id/transfer-start') @Roles(UserRole.TRANSFER_HANDLER) async startTransferProcessing(@CurrentTenant() tenant, @Param('id') id)</signature>
+      <response>ApiResponse&lt;Complaint&gt;</response>
+    </interface>
+    <interface name="PUT /api/complaints/:id/transfer-feedback" kind="REST endpoint" path="apps/api/src/modules/complaint/complaint.controller.ts">
+      <signature>@Put(':id/transfer-feedback') @Roles(UserRole.TRANSFER_HANDLER) async submitTransferFeedback(@CurrentTenant() tenant, @Param('id') id, @Body() dto: TransferFeedbackDto)</signature>
+      <requestBody>TransferFeedbackDto { feedbackContent: string, attachmentIds?: string[] }</requestBody>
+      <response>ApiResponse&lt;Complaint&gt;</response>
+    </interface>
+    <interface name="startTransferProcessing" kind="service method" path="apps/api/src/modules/complaint/complaint-workflow.service.ts">
+      <signature>async startTransferProcessing(tenant: TenantContext, id: string): Promise&lt;Complaint&gt;</signature>
+    </interface>
+    <interface name="submitTransferFeedback" kind="service method" path="apps/api/src/modules/complaint/complaint-workflow.service.ts">
+      <signature>async submitTransferFeedback(tenant: TenantContext, id: string, dto: TransferFeedbackDto): Promise&lt;Complaint&gt;</signature>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用 Jest + Supertest 进行单元测试和集成测试。
+      测试文件命名：*.spec.ts（单元测试）、*.e2e-spec.ts（E2E测试）。
+      使用 Prisma mock 或内存数据库进行隔离测试。
+      参考 complaint-workflow.service.spec.ts 的测试模式。
+      前端使用 Vitest + React Testing Library（注意：前端测试环境有已知问题，可创建骨架测试文件）。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/complaint-workflow.service.spec.ts</location>
+      <location>apps/api/src/modules/complaint/complaint.controller.spec.ts</location>
+      <location>apps/api/test/complaint.e2e-spec.ts</location>
+      <location>apps/web/src/components/business/complaint/__tests__/</location>
+    </locations>
+    <ideas>
+      <idea ac="4">测试 startTransferProcessing：正常转换 TRANSFERRED → TRANSFER_PROCESSING，验证 WorkflowLog 创建</idea>
+      <idea ac="4">测试 startTransferProcessing：非 TRANSFERRED 状态应返回 400</idea>
+      <idea ac="5">测试 submitTransferFeedback：正常转换 TRANSFER_PROCESSING → TRANSFER_FEEDBACK</idea>
+      <idea ac="5">测试 submitTransferFeedback：验证通知发送给市局</idea>
+      <idea ac="5">测试 submitTransferFeedback：带附件 ID 列表的场景</idea>
+      <idea ac="6">测试数据隔离：移交部门 A 用户无法访问移交部门 B 的投诉</idea>
+      <idea ac="6">测试数据隔离：操作时验证 transferredOrgId 匹配</idea>
+      <idea ac="10">测试状态校验：非 TRANSFER_PROCESSING 状态调用 submitTransferFeedback 应返回 400</idea>
+      <idea ac="1">前端测试：移交待办卡片仅对 TRANSFER_HANDLER 角色显示</idea>
+      <idea ac="3">前端测试：不同状态下显示正确的操作按钮</idea>
+    </ideas>
+  </tests>
+</story-context>

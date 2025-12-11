@@ -1,0 +1,241 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>5</epicId>
+    <storyId>2</storyId>
+    <title>上传办理反馈材料（支持多格式附件）</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-07</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/5-2-upload-feedback-materials.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>分县局用户</asA>
+    <iWant>上传办理反馈文字说明和证据材料（音频、图片、Word、Excel、PDF）</iWant>
+    <soThat>向市局提交完整的办理结果</soThat>
+    <tasks>
+      <task id="1" title="后端文件上传服务 - FileStorageService">
+        <subtask>1.1 创建 file.module.ts 文件模块，注册 FileStorageService 和 FileController，配置 Multer 中间件</subtask>
+        <subtask>1.2 实现 file-storage.service.ts：saveFile, validateFileType, validateFileSize</subtask>
+        <subtask>1.3 创建 UploadFileDto: complaintId, category (audio|image|doc)</subtask>
+      </task>
+      <task id="2" title="后端附件表与服务 - Attachment">
+        <subtask>2.1 验证 Prisma schema Attachment 模型（已存在）</subtask>
+        <subtask>2.2 创建 attachment.service.ts: create, findByComplaintId, getTotalSize, delete</subtask>
+      </task>
+      <task id="3" title="后端反馈提交API - PUT /api/complaints/:id/feedback">
+        <subtask>3.1 创建 SubmitFeedbackDto: handlingProcess(@MinLength(50)), conclusion, satisfactionSuggestion, files</subtask>
+        <subtask>3.2 在 complaint.controller.ts 添加 PUT :id/feedback 端点，使用 FilesInterceptor</subtask>
+        <subtask>3.3 在 complaint-workflow.service.ts 添加 submitFeedback 方法</subtask>
+      </task>
+      <task id="4" title="后端单元测试">
+        <subtask>4.1 创建 file-storage.service.spec.ts</subtask>
+        <subtask>4.2 扩展 complaint-workflow.service.spec.ts</subtask>
+      </task>
+      <task id="5" title="前端反馈表单Modal组件">
+        <subtask>5.1 创建 FeedbackFormModal.tsx: 办理经过、处理结论、满意度建议、附件上传</subtask>
+        <subtask>5.2 添加表单校验逻辑（办理经过最少50字）</subtask>
+      </task>
+      <task id="6" title="前端附件上传组件">
+        <subtask>6.1 创建 AttachmentUploader.tsx 基于 Upload.Dragger</subtask>
+        <subtask>6.2 实现文件验证逻辑（类型、单文件大小、累计大小）</subtask>
+      </task>
+      <task id="7" title="前端API服务扩展">
+        <subtask>7.1 在 complaint.ts 添加 submitFeedback 方法（multipart/form-data）</subtask>
+      </task>
+      <task id="8" title="前端投诉详情页集成">
+        <subtask>8.1 在 ComplaintDetailDrawer.tsx 添加"提交反馈"按钮</subtask>
+        <subtask>8.2 扩展 useComplaintActions.ts 添加 submitFeedback action</subtask>
+      </task>
+      <task id="9" title="前端组件测试">
+        <subtask>9.1 创建 AttachmentUploader.test.tsx</subtask>
+        <subtask>9.2 扩展 ComplaintDetailDrawer.test.tsx</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="AC1" title="反馈表单显示条件">
+      Given 分县局用户在投诉详情页
+      When 投诉状态为"办理中"(PROCESSING) 且 assignedOrgId == 当前用户organizationId
+      Then 详情页显示"提交反馈"按钮，点击后弹出反馈表单Modal
+    </ac>
+    <ac id="AC2" title="反馈表单结构">
+      Given 反馈表单弹出
+      Then 表单包含：办理经过文本域（必填≥50字）、处理结论文本域（必填）、满意度建议下拉、附件上传区域
+    </ac>
+    <ac id="AC3" title="文件上传功能">
+      Given 用户拖拽或点击选择文件
+      When 文件符合要求（音频MP3/WAV、图片JPG/PNG、文档DOCX/XLSX/PDF）
+      Then 显示上传进度条，成功后显示文件列表
+    </ac>
+    <ac id="AC4" title="单文件大小限制">
+      Given 单个文件大于50MB
+      When 尝试上传
+      Then 提示"单个文件不能超过50MB"并拒绝上传
+    </ac>
+    <ac id="AC5" title="累计附件大小限制">
+      Given 当前投诉附件累计接近200MB
+      When 继续上传新文件导致超过200MB
+      Then 提示"该投诉附件总大小不能超过200MB"
+    </ac>
+    <ac id="AC6" title="文件类型验证">
+      Given 用户尝试上传不支持的文件类型
+      When 上传
+      Then 提示"不支持的文件类型，请上传音频/图片/文档"
+    </ac>
+    <ac id="AC7" title="提交反馈成功">
+      Given 用户填写完整（办理经过≥50字、处理结论已填写）
+      When 点击"提交反馈"
+      Then 状态更新为FEEDBACK_SUBMITTED，附件保存，创建WorkflowLog
+    </ac>
+    <ac id="AC8" title="API契约">
+      Given 前端调用 PUT /api/complaints/:id/feedback
+      When 请求合法（multipart/form-data）
+      Then 返回 { success: true, data: Complaint, message: '反馈提交成功' }
+    </ac>
+    <ac id="AC9" title="权限控制">
+      Given 市局用户或非本单位用户查看投诉详情
+      When 投诉状态为PROCESSING
+      Then 不显示"提交反馈"按钮
+    </ac>
+    <ac id="AC10" title="非法状态转换拒绝">
+      Given 投诉状态不是PROCESSING
+      When 调用feedback API
+      Then 返回400 BadRequest错误
+    </ac>
+    <ac id="AC11" title="数据隔离校验">
+      Given 分县局用户尝试对非本单位投诉提交反馈
+      When 调用feedback API
+      Then 返回404 NotFound错误
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-5-投诉办理与审核.md" title="Epic 5: 投诉办理与审核" section="Story 5.2" snippet="用户故事：作为分县局用户，我想上传办理反馈文字说明和证据材料，以便向市局提交完整的办理结果。"/>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR42-FR49" snippet="FR42: 分县局用户可以上传办理反馈材料（支持音频、图片、Word、Excel、PDF格式）；FR43: 单个文件大小限制为50MB；FR44: 单个投诉附件累计大小不超过200MB"/>
+      <doc path="docs/architecture/project-initialization.md" title="项目初始化" section="文件存储架构" snippet="文件存储路径：/data/minyisuqiu/uploads/complaints/{year}/{month}/{complaintId}/{category}/{uuid}-{filename}；使用Multer中间件处理文件上传"/>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="创新模式设计" section="状态机/数据隔离" snippet="状态转换规则：PROCESSING → FEEDBACK_SUBMITTED；多租户数据隔离通过TenantContext和assignedOrgId实现"/>
+      <doc path="docs/architecture/data-architecture.md" title="���据架构" section="Attachment模型" snippet="Attachment表：id, complaintId, fileName, fileType, fileSize, filePath, uploaderId, createdAt"/>
+      <doc path="docs/architecture/implementation-patterns.md" title="实现模式" section="Controller/Service Pattern" snippet="Controller使用@UseGuards(JwtAuthGuard, RolesGuard)和@Roles装饰器；Service使用事务保证原子性"/>
+      <doc path="docs/ux-design-specification.md" title="UX设计规范" section="AttachmentPanel组件" snippet="基于Upload + List + 图标预览，支持下载、预览、删除；使用Upload.Dragger组件支持拖拽"/>
+    </docs>
+    <code>
+      <file path="apps/api/src/modules/complaint/complaint-workflow.service.ts" kind="service" symbol="ComplaintWorkflowService" lines="1-265" reason="参考startProcessing方法实现submitFeedback方法，复用状态转换验证和事务模式"/>
+      <file path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" lines="1-265" reason="添加PUT :id/feedback端点，参考startProcessing端点的实现模式"/>
+      <file path="apps/api/src/modules/workflow/workflow.service.ts" kind="service" symbol="WorkflowService.ensureTransitionAllowed" reason="验证状态转换合法性 PROCESSING → FEEDBACK_SUBMITTED"/>
+      <file path="apps/api/src/modules/workflow/state-machine.ts" kind="config" symbol="STATE_TRANSITIONS" reason="状态转换规则定义，确认PROCESSING可转换到FEEDBACK_SUBMITTED"/>
+      <file path="apps/api/prisma/schema.prisma" kind="schema" symbol="Attachment, Complaint, WorkflowLog" lines="117-131" reason="Attachment模型已定义，Complaint表需添加反馈字段(handlingProcess, conclusion, satisfactionSuggestion)"/>
+      <file path="apps/web/src/services/complaint.ts" kind="service" symbol="complaintService" lines="1-144" reason="添加submitFeedback方法，使用multipart/form-data格式"/>
+      <file path="apps/web/src/hooks/useComplaintActions.ts" kind="hook" symbol="useComplaintActions" lines="1-123" reason="添加submitFeedback action和handleSubmitFeedback方法"/>
+      <file path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="component" symbol="ComplaintDetailDrawer" lines="1-201" reason="添加"提交反馈"按钮，条件渲染逻辑参考showStartProcessingButton"/>
+      <file path="apps/web/src/pages/complaint/components/modal/TransferComplaintModal.tsx" kind="component" symbol="TransferComplaintModal" reason="参考Modal组件结构实现FeedbackFormModal"/>
+      <file path="apps/web/src/pages/complaint/components/modal/ConfirmModal.tsx" kind="component" symbol="ConfirmModal" reason="参考简单确认Modal组件实现"/>
+    </code>
+    <dependencies>
+      <node>
+        <package name="@nestjs/platform-express" version="^11.0.1" purpose="Multer文件上传支持已内置"/>
+        <package name="uuid" version="^13.0.0" purpose="生成文件唯一标识符"/>
+        <package name="@prisma/client" version="^7.0.1" purpose="数据库操作"/>
+        <package name="class-validator" version="^0.14.3" purpose="DTO验证，@MinLength(50)"/>
+      </node>
+      <web>
+        <package name="antd" version="^6.0.0" purpose="Upload.Dragger组件、Form、Modal"/>
+        <package name="axios" version="^1.13.2" purpose="HTTP请求，支持FormData"/>
+      </web>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="pattern">复用ComplaintWorkflowService模式：状态转换逻辑集中在workflow service，使用ensureTransitionAllowed验证</constraint>
+    <constraint type="pattern">文件存储路径格式：/complaints/{year}/{month}/{complaintId}/{category}/{uuid}-{filename}</constraint>
+    <constraint type="pattern">多租户数据隔离：查询时使用 assignedOrgId === tenant.organizationId 过滤</constraint>
+    <constraint type="pattern">事务原子性：使用prisma.$transaction保证状态更新、附件创建、WorkflowLog创建原子完成</constraint>
+    <constraint type="pattern">API响应格式：{ success: boolean, data: T, message?: string }</constraint>
+    <constraint type="filesize">单文件最大200行（TypeScript/JavaScript）</constraint>
+    <constraint type="security">文件类型必须通过MIME类型验证，不仅依赖扩展名</constraint>
+    <constraint type="security">文件路径必须防止路径遍历攻击</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="PUT /api/complaints/:id/feedback" kind="REST endpoint">
+      <signature>
+        @Put(':id/feedback')
+        @Roles(UserRole.DISTRICT_ADMIN, UserRole.DISTRICT_HANDLER)
+        @UseInterceptors(FilesInterceptor('files', 10))
+        async submitFeedback(
+          @CurrentTenant() tenant: TenantContext,
+          @Param('id') id: string,
+          @Body() dto: SubmitFeedbackDto,
+          @UploadedFiles() files: Express.Multer.File[]
+        ): Promise&lt;ApiResponse&lt;Complaint&gt;&gt;
+      </signature>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+    </interface>
+    <interface name="SubmitFeedbackDto" kind="DTO">
+      <signature>
+        class SubmitFeedbackDto {
+          @IsString() @MinLength(50) handlingProcess: string;
+          @IsString() @IsNotEmpty() conclusion: string;
+          @IsEnum(['SATISFIED', 'UNSATISFIED', 'UNKNOWN']) @IsOptional() satisfactionSuggestion?: string;
+        }
+      </signature>
+      <path>apps/api/src/modules/complaint/dto/submit-feedback.dto.ts (新建)</path>
+    </interface>
+    <interface name="FileStorageService" kind="service">
+      <signature>
+        class FileStorageService {
+          saveFile(file: Express.Multer.File, complaintId: string, category: 'audio'|'image'|'doc'): Promise&lt;FileInfo&gt;;
+          readFile(relativePath: string): Promise&lt;Buffer&gt;;
+          deleteFile(relativePath: string): Promise&lt;void&gt;;
+        }
+      </signature>
+      <path>apps/api/src/modules/file/file-storage.service.ts (新建)</path>
+    </interface>
+    <interface name="AttachmentService" kind="service">
+      <signature>
+        class AttachmentService {
+          create(data: CreateAttachmentDto): Promise&lt;Attachment&gt;;
+          findByComplaintId(complaintId: string): Promise&lt;Attachment[]&gt;;
+          getTotalSize(complaintId: string): Promise&lt;number&gt;;
+          delete(id: string): Promise&lt;void&gt;;
+        }
+      </signature>
+      <path>apps/api/src/modules/file/attachment.service.ts (新建)</path>
+    </interface>
+    <interface name="submitFeedback (frontend)" kind="API service">
+      <signature>
+        export const submitFeedback = async (
+          complaintId: string,
+          data: FormData
+        ): Promise&lt;Complaint&gt;
+      </signature>
+      <path>apps/web/src/services/complaint.ts</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用 Jest 测试框架，测试文件命名为 *.spec.ts，放在相同目录下。
+      前端使用 Vitest 测试框架，测试文件命名为 *.test.tsx。
+      单元测试应覆盖：正常流程、边界条件、错误处理。
+      使用 mock 隔离外部依赖（PrismaService, FileSystem）。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/file/file-storage.service.spec.ts</location>
+      <location>apps/api/src/modules/complaint/complaint-workflow.service.spec.ts</location>
+      <location>apps/web/src/components/business/__tests__/AttachmentUploader.test.tsx</location>
+      <location>apps/web/src/pages/complaint/__tests__/ComplaintDetailDrawer.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea acRef="AC3,AC4,AC6">测试FileStorageService文件类型验证：允许audio/mpeg、image/jpeg、application/pdf；拒绝application/x-executable</idea>
+      <idea acRef="AC4">测试文件大小验证：50MB边界测试，50MB允许，50.1MB拒绝</idea>
+      <idea acRef="AC5">测试累计大小验证：模拟已有190MB附件，尝试添加15MB文件应拒绝</idea>
+      <idea acRef="AC7,AC10">测试状态转换：PROCESSING→FEEDBACK_SUBMITTED成功；DISPATCHED→FEEDBACK_SUBMITTED失败</idea>
+      <idea acRef="AC11">测试数据隔离：非本单位投诉返回NotFoundException</idea>
+      <idea acRef="AC1,AC9">测试前端按钮显示条件：PROCESSING+分县局+本单位显示；其他情况不显示</idea>
+      <idea acRef="AC2">测试表单验证：办理经过49字提交失败，50字成功</idea>
+    </ideas>
+  </tests>
+</story-context>

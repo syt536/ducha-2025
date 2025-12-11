@@ -1,0 +1,173 @@
+<story-context id="4-4-remaining-days-status-indicator" v="1.0">
+  <metadata>
+    <epicId>4</epicId>
+    <storyId>4</storyId>
+    <title>剩余工作日计算与状态标识</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-06</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/4-4-remaining-days-status-indicator.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统</asA>
+    <iWant>实时计算每件投诉的剩余工作日并根据剩余时间标识状态(正常/即将超期/已超期)</iWant>
+    <soThat>在界面上提供视觉预警</soThat>
+    <tasks>
+      <task id="1">实现SlaService.calculateRemainingDays方法 - 从当前时间到deadline计算剩余工作日</task>
+      <task id="2">实现SlaService.getSlaStatus方法 - 根据剩余工作日和投诉状态判断SLA状态</task>
+      <task id="3">在ComplaintService中集成getSlaStatus - 列表和详情API返回slaInfo字段</task>
+      <task id="4">前端SlaIndicator组件实现 - 根据status显示不同颜色和文案的Tag</task>
+      <task id="5">前端自动刷新机制 - 每5分钟刷新列表数据更新SLA状态</task>
+      <task id="6">单元测试 - SlaService完整覆盖AC1-AC8</task>
+      <task id="7">集成测试 - 列表接口SLA计算验证和性能测试</task>
+      <task id="8">前端组件单元测试 - SlaIndicator组件测试</task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="AC1" title="剩余工作日实时计算逻辑" fr="FR35">
+      从当前时间到deadline期间累计工作日数量，跳过周末和holidays表中type=HOLIDAY的日期，计入type=WORKDAY的调休工作日
+    </ac>
+    <ac id="AC2" title="SLA状态判断规则" fr="FR36-FR37">
+      根据remainingDays返回SlaStatus枚举: NORMAL(>2天绿色)、WARNING(≤2天黄色)、OVERDUE(已超期红色)、COMPLETED(已办结绿色)、OVERDUE_COMPLETED(超期办结橙色)
+    </ac>
+    <ac id="AC3" title="API响应格式 - slaInfo对象" fr="FR38">
+      GET /api/complaints和/api/complaints/:id响应包含slaInfo字段{deadline, remainingDays, status}
+    </ac>
+    <ac id="AC4" title="前端SlaIndicator组件展示规范" ux="461-465">
+      根据status显示不同颜色和文案的Tag组件，包括Tooltip显示deadline
+    </ac>
+    <ac id="AC5" title="批量查询性能优化" nfr="NFR-P1">
+      复用Story 4.3节假日缓存，列表接口响应时间小于500ms
+    </ac>
+    <ac id="AC6" title="SLA状态动态更新机制" fr="FR39">
+      前端每5分钟刷新列表数据，后端每次请求实时计算最新状态
+    </ac>
+    <ac id="AC7" title="已办结投诉的SLA标识" fr="FR40">
+      比较completedAt和deadline，显示COMPLETED或OVERDUE_COMPLETED状态
+    </ac>
+    <ac id="AC8" title="未派发投诉的SLA处理">
+      未派发投诉(DRAFT/PENDING)slaInfo返回null，前端不显示SlaIndicator
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-4-派发与督办管理.md" title="Epic 4: 派发与督办管理" section="Story 4.4" snippet="剩余工作日计算与状态标识需求定义，包括SlaStatus枚举和SlaIndicator组件设计"/>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="2. SLA计算引擎" snippet="SLA计算引擎设计(93-223行)，包括节假日表结构、calculateDeadline和calculateRemainingDays方法接口"/>
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="SLA状态标识" snippet="SlaStatus枚举定义(206-223行): NORMAL、WARNING、OVERDUE、COMPLETED、OVERDUE_COMPLETED"/>
+      <doc path="docs/architecture/api-contracts.md" title="API Contracts" section="统一响应格式" snippet="标准API响应格式{success, data, message}和分页响应{items, total, page, pageSize}"/>
+      <doc path="docs/ux-design-specification.md" title="UX Design" section="SLAIndicator时效指示器(461-465行)" snippet="数字+颜色(>2天绿色，1天橙色，超期红色)+图标，用于投诉列表、详情页、工作台"/>
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR35-FR40督办与时限管理" snippet="自动计算办理时限、根据剩余时间标识状态、查看即将超期和已超期投诉列表"/>
+      <doc path="docs/sprint-artifacts/4-3-sla-auto-calculation.md" title="Story 4.3实现记录" section="SlaService已实现内容" snippet="calculateDeadline、isWorkingDay、loadHolidayCache方法已实现，节假日缓存机制已优化"/>
+    </docs>
+    <code>
+      <file path="apps/api/src/modules/workflow/sla.service.ts" kind="service" symbol="SlaService" lines="1-97" reason="核心扩展文件: 需要添加calculateRemainingDays和getSlaStatus方法，复用现有loadHolidayCache和isWorkingDay"/>
+      <file path="apps/api/src/modules/workflow/sla.service.spec.ts" kind="test" symbol="SlaService单元测试" reason="扩展测试文件: 需要添加calculateRemainingDays和getSlaStatus测试用例"/>
+      <file path="apps/api/src/modules/complaint/complaint.service.ts" kind="service" symbol="ComplaintService" lines="171-262,272-350" reason="集成点: findAll和findOne方法需要调用getSlaStatus并返回slaInfo"/>
+      <file path="packages/shared/src/utils/sla-utils.ts" kind="utility" symbol="calculateRemainingDays, getSLAStatus" lines="1-97" reason="前端工具函数: 可参考或复用现有SLA状态计算逻辑"/>
+      <file path="packages/shared/src/types/complaint.ts" kind="type" symbol="Complaint接口" lines="44-66" reason="需要扩展Complaint接口添加slaInfo字段"/>
+      <file path="apps/api/prisma/schema.prisma" kind="schema" symbol="Holiday, ComplaintStatus枚举" lines="185-196,230-244" reason="Holiday表结构和ComplaintStatus枚举定义"/>
+      <file path="apps/web/src/pages/complaint/ComplaintListPage.tsx" kind="component" reason="需要集成SlaIndicator组件到列表列"/>
+      <file path="apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx" kind="component" reason="需要集成SlaIndicator组件到详情页"/>
+      <file path="apps/web/src/pages/complaint/components/ComplaintTable.tsx" kind="component" reason="列表表格组件，需要添加SLA状态列"/>
+    </code>
+    <dependencies>
+      <backend>
+        <package name="@nestjs/common" version="^11.0.1"/>
+        <package name="@prisma/client" version="^7.0.1"/>
+        <package name="date-fns" version="^4.1.0" note="日期计算函数addDays, endOfDay, format"/>
+      </backend>
+      <frontend>
+        <package name="react" version="^19.2.0"/>
+        <package name="antd" version="^6.0.0" note="Tag, Tooltip组件"/>
+        <package name="@ant-design/icons" version="^6.1.0" note="CheckCircleOutlined, ClockCircleOutlined, WarningOutlined"/>
+        <package name="dayjs" version="^1.11.19" note="日期格式化"/>
+      </frontend>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint category="architecture">SLA计算封装在SlaService中，不在Controller或其他Service中重复实现</constraint>
+    <constraint category="architecture">遵循NestJS依赖注入模式，SlaService通过构造函数注入</constraint>
+    <constraint category="performance">复用Story 4.3的节假日缓存机制，避免重复数据库查询</constraint>
+    <constraint category="performance">批量查询100条投诉时响应时间小于500ms (NFR-P1)</constraint>
+    <constraint category="api">slaInfo字段对于未派发投诉(status &lt; DISPATCHED)返回null</constraint>
+    <constraint category="api">API响应使用标准格式{success, data, message}</constraint>
+    <constraint category="frontend">使用Ant Design Tag组件，配置Chinese locale</constraint>
+    <constraint category="frontend">组件设计为无状态函数组件，支持size属性</constraint>
+    <constraint category="testing">单元测试覆盖所有AC，使用Mock PrismaService隔离数据库</constraint>
+    <constraint category="code-style">TypeScript文件不超过200行，遵循项目CLAUDE.md规范</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="SlaService.calculateRemainingDays" kind="method">
+      <signature>async calculateRemainingDays(deadline: Date): Promise&lt;number&gt;</signature>
+      <description>计算从当前时间到deadline之间的剩余工作日数，复用loadHolidayCache和isWorkingDay方法</description>
+      <path>apps/api/src/modules/workflow/sla.service.ts</path>
+    </interface>
+    <interface name="SlaService.getSlaStatus" kind="method">
+      <signature>async getSlaStatus(complaint: { status: ComplaintStatus; deadline?: Date | null; completedAt?: Date | null }): Promise&lt;SlaInfo | null&gt;</signature>
+      <description>根据投诉状态、deadline和completedAt计算SlaInfo，未派发投诉返回null</description>
+      <path>apps/api/src/modules/workflow/sla.service.ts</path>
+    </interface>
+    <interface name="SlaInfo" kind="interface">
+      <signature>interface SlaInfo { deadline: Date; remainingDays: number; status: SlaStatus; }</signature>
+      <description>SLA信息对象，包含截止时间、剩余工作日和状态</description>
+      <path>packages/shared/src/types/sla.ts (需创建或扩展)</path>
+    </interface>
+    <interface name="SlaStatus" kind="enum">
+      <signature>enum SlaStatus { NORMAL = 'NORMAL', WARNING = 'WARNING', OVERDUE = 'OVERDUE', COMPLETED = 'COMPLETED', OVERDUE_COMPLETED = 'OVERDUE_COMPLETED' }</signature>
+      <description>SLA状态枚举，5种状态用于前端显示不同颜色</description>
+      <path>packages/shared/src/types/sla.ts (需创建或扩展)</path>
+    </interface>
+    <interface name="GET /api/complaints" kind="REST">
+      <signature>GET /api/complaints?page=1&amp;pageSize=20&amp;...</signature>
+      <description>投诉列表接口，响应中每个投诉对象增加slaInfo字段</description>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+    </interface>
+    <interface name="GET /api/complaints/:id" kind="REST">
+      <signature>GET /api/complaints/:id</signature>
+      <description>投诉详情接口，响应中增加slaInfo字段</description>
+      <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+    </interface>
+    <interface name="SlaIndicator" kind="React Component">
+      <signature>&lt;SlaIndicator slaInfo={SlaInfo | null} size="small" | "default" /&gt;</signature>
+      <description>SLA状态指示器组件，根据slaInfo显示不同颜色的Tag</description>
+      <path>apps/web/src/components/common/SlaIndicator.tsx (需创建)</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      后端使用Jest + ts-jest，Mock PrismaService隔离数据库依赖。前端使用Vitest + @testing-library/react。
+      测试文件命名: *.spec.ts (后端), *.test.tsx (前端)。
+      每个AC至少有一个对应测试用例，边界场景需单独测试。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/workflow/sla.service.spec.ts</location>
+      <location>apps/api/src/modules/complaint/complaint.service.spec.ts</location>
+      <location>apps/web/src/components/common/__tests__/SlaIndicator.test.tsx</location>
+    </locations>
+    <ideas>
+      <idea ac="AC1">测试剩余3工作日、已超期返回0、跨周末计算、跨节假日计算</idea>
+      <idea ac="AC2">测试NORMAL(>2天)、WARNING(≤2天)、OVERDUE(已超期)、COMPLETED(按期办结)、OVERDUE_COMPLETED(超期办结)状态判断</idea>
+      <idea ac="AC3">测试findAll和findOne返回的每个投诉对象包含slaInfo字段</idea>
+      <idea ac="AC4">测试SlaIndicator组件对5种状态的正确渲染和文案</idea>
+      <idea ac="AC5">测试批量查询100条投诉的性能(响应时间&lt;500ms)</idea>
+      <idea ac="AC7">测试已办结投诉completedAt与deadline比较逻辑</idea>
+      <idea ac="AC8">测试未派发投诉(DRAFT/PENDING)返回null且不渲染组件</idea>
+    </ideas>
+  </tests>
+
+  <previousStoryLearnings>
+    <learning source="Story 4.3: SLA时限自动计算">
+      SlaService骨架已创建，包含calculateDeadline、isWorkingDay、loadHolidayCache方法。
+      节假日缓存使用进程级Map&lt;number, HolidaySnapshot[]&gt;结构，按年份隔离。
+      date-fns库已安装并使用(addDays, endOfDay)。
+      Review发现的优化建议：缓存加载应移到while循环外部，仅在年份切换时重新加载。
+      建议将HolidaySnapshot[]改为Map&lt;string, HolidayType&gt;提升查找效率(O(n)→O(1))。
+    </learning>
+  </previousStoryLearnings>
+</story-context>

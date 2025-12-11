@@ -1,0 +1,143 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>5</epicId>
+    <storyId>6</storyId>
+    <title>投诉办结与满意度记录</title>
+    <status>ready-for-dev</status>
+    <generatedAt>2025-12-08</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/5-6-complaint-completion-satisfaction.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>市局用户</asA>
+    <iWant>将审核通过的投诉标记为办结并记录满意度</iWant>
+    <soThat>完成投诉闭环</soThat>
+    <tasks>
+### Task 1: 后端服务 - CompleteService 方法实现 (AC: 4, 5, 6, 8)
+- [ ] 1.1 在 `apps/api/src/modules/complaint/complaint-workflow.service.ts` 添加 completeComplaint 方法
+- [ ] 1.2 实现办结逻辑（状态转换: REVIEW_APPROVED → COMPLETED，设置 completedAt/satisfaction，计算 isOverdue）
+- [ ] 1.3 记录 WorkflowLog (action: COMPLETE)
+- [ ] 1.4 集成 NotificationService 发送办结通知
+
+### Task 2: 后端控制器 - Complete 端点 (AC: 8, 9, 10)
+- [ ] 2.1 在 `apps/api/src/modules/complaint/complaint.controller.ts` 添加办结端点 PUT /:id/complete
+- [ ] 2.2 创建 DTO: CompleteComplaintDto (satisfaction: SATISFIED|UNSATISFIED, comment?)
+- [ ] 2.3 添加状态校验（只允许 REVIEW_APPROVED 状态）
+
+### Task 3: 后端单元测试 (AC: 4, 5, 6, 9, 10)
+- [ ] 3.1 创建 completeComplaint 方法测试用例（成功/失败场景，超期标记，权限控制）
+
+### Task 4: 前端API服务扩展 (AC: 8)
+- [ ] 4.1 在 `apps/web/src/services/complaint.ts` 添加 complete 方法
+
+### Task 5: 前端办结组件 (AC: 2, 3, 4)
+- [ ] 5.1 创建 `apps/web/src/components/business/complaint/CompleteModal.tsx`
+
+### Task 6: 前端投诉详情页集成 (AC: 1, 7, 11)
+- [ ] 6.1 在 `apps/web/src/pages/complaint/ComplaintDetailDrawer.tsx` 集成办结功能
+- [ ] 6.2 实现已办结状态的只读模式
+- [ ] 6.3 在流转历史 Timeline 中显示办结记录
+
+### Task 7: 前端状态更新 (AC: 1, 7)
+- [ ] 7.1 确认 ComplaintStatusTag 已包含 COMPLETED 状态
+- [ ] 7.2 办结成功后刷新投诉详情和列表
+
+### Task 8: 前端组件测试 (AC: 2, 3)
+- [ ] 8.1 创建 `apps/web/src/components/business/complaint/__tests__/CompleteModal.test.tsx`
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+1. **AC1: 办结入口显示** - 市局用户在投诉详情页，当投诉状态为"审核通过"（REVIEW_APPROVED）时显示"办结"按钮（Primary样式，警务深蓝色）
+
+2. **AC2: 办结确认对话框** - 点击"办结"按钮弹出对话框，包含满意度选择（单选Radio.Group：满意/不满意，带图标）、办结备注文本域（可选，最多500字）、"确认办结"和"取消"按钮，提示"办结后将无法修改，请确认"
+
+3. **AC3: 满意度选择交互** - 满意度为必填项，满意选项显示笑脸图标（SmileOutlined），不满意选项显示哭脸图标（FrownOutlined）
+
+4. **AC4: 办结操作执行** - 用户选择满意度并确认后，投诉状态更新为"已办结"（COMPLETED），记录 completedAt、satisfaction 字段，记录 WorkflowLog（action: COMPLETE），显示成功提示
+
+5. **AC5: 超期状态标记** - 办结时计算 isOverdue = (completedAt >= deadline)，标记是否超期
+
+6. **AC6: 办结通知** - 办结操作完成后向分县局发送站内通知"投诉已办结"，通知包含投诉编号、办结时间、满意度结果
+
+7. **AC7: 办结后只读模式** - 投诉状态为"已办结"时，任何用户查看详情不显示操作按钮（只读模式），显示"已办结"状态Tag（绿色）、办结时间、满意度结果，可查看完整流转历史
+
+8. **AC8: API契约 - 办结端点** - PUT /api/complaints/:id/complete，RequestBody: { satisfaction: 'SATISFIED' | 'UNSATISFIED', comment?: string }，成功返回200 OK
+
+9. **AC9: 权限控制** - 非市局用户（分县局、移交部门）调用办结API返回 403 Forbidden
+
+10. **AC10: 状态校验** - 投诉状态不是"审核通过"（REVIEW_APPROVED）时调用办结API返回 400 BadRequest
+
+11. **AC11: 办结记录查看** - 投诉已办结后，在流转历史中显示办结记录（办结时间、操作人、满意度、备注）
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics/epic-5-投诉办理与审核.md" title="Epic 5: 投诉办理与审核" section="Story 5.6" snippet="用户故事：作为市局用户，我想将审核通过的投诉标记为办结并记录满意度。API: PUT /api/complaints/:id/complete，RequestBody: { satisfaction: 'SATISFIED' | 'UNSATISFIED', comment?: string }。状态转换：REVIEW_APPROVED → COMPLETED（终态）" />
+      <doc path="docs/prd/functional-requirements功能需求.md" title="功能需求" section="FR58-FR60, FR83" snippet="FR58: 市局用户可以将审核通过的投诉标记为办结。FR59: 办结时可以记录满意度（满意/不满意）。FR60: 办结后的投诉不可再修改状态，但可查看完整历史。FR83: 分县局用户在投诉办结后收到站内消息通知" />
+      <doc path="docs/architecture/novel-pattern-designs.md" title="Novel Pattern Designs" section="状态转换规则" snippet="REVIEW_APPROVED → COMPLETED（终态），COMPLETED 是终态不可再转换。办结时计算 isOverdue = (completedAt >= deadline)，此标记用于统计报表中的'超期办结'指标" />
+      <doc path="docs/architecture/api-contracts.md" title="API Contracts" section="核心 API 端点" snippet="PUT /complaints/:id/complete - 办结投诉 - 权限：市局。统一响应格式包含 success, data, message 字段" />
+      <doc path="docs/ux-design-specification.md" title="UX Design Specification" section="5.1.3 市局：审核反馈并办结/退回" snippet="办结按钮为主按钮（警务深蓝 #1E3A5F），满意度单选使用 Radio.Group，带图标（满意=SmileOutlined，不满意=FrownOutlined），确认对话框提示'办结后将无法修改，请确认'" />
+    </docs>
+    <code>
+      <artifact path="apps/api/src/modules/complaint/complaint-workflow.service.ts" kind="service" symbol="ComplaintWorkflowService" lines="1-500" reason="处理投诉状态转换的核心服务，需在此添加 completeComplaint 方法。参考现有 startProcessing、reviewComplaint 方法模式：使用事务、记录WorkflowLog、集成NotificationService" />
+      <artifact path="apps/api/src/modules/complaint/complaint.controller.ts" kind="controller" symbol="ComplaintController" reason="需添加 PUT /:id/complete 端点，使用 @Roles 装饰器限制为市局角色（CITY_ADMIN, CITY_OPERATOR）" />
+      <artifact path="apps/api/src/modules/complaint/dto/review-complaint.dto.ts" kind="dto" symbol="ReviewComplaintDto" reason="参考此DTO结构创建 CompleteComplaintDto，使用 @IsEnum 验证满意度枚举，@IsOptional + @MaxLength 验证备注" />
+      <artifact path="apps/api/src/modules/workflow/workflow.service.ts" kind="service" symbol="WorkflowService" reason="提供状态转换验证方法 ensureTransitionAllowed，办结方法需调用此服务验证 REVIEW_APPROVED → COMPLETED 转换合法性" />
+      <artifact path="apps/web/src/components/business/complaint/ReviewPanel.tsx" kind="component" symbol="ReviewPanel" reason="参考此组件结构创建 CompleteModal，使用 Modal + Form + Radio.Group + TextArea 组合，确认按钮调用 API 后刷新详情" />
+      <artifact path="apps/web/src/services/complaint.ts" kind="service" reason="需添加 completeComplaint API 方法：http.put&lt;ApiResponse&lt;Complaint&gt;&gt;(`/complaints/${id}/complete`, data)" />
+    </code>
+    <dependencies>
+      <node>
+        <package name="@nestjs/common" version="^10.0.0" usage="Injectable, BadRequestException, NotFoundException" />
+        <package name="@prisma/client" version="^6.0.0" usage="Prisma types, ComplaintStatus, SatisfactionSuggestion enums" />
+        <package name="class-validator" version="latest" usage="@IsEnum, @IsOptional, @IsString, @MaxLength decorators for DTO validation" />
+        <package name="class-transformer" version="latest" usage="DTO transformation" />
+      </node>
+      <react>
+        <package name="antd" version="^5.0.0" usage="Modal, Form, Radio, TextArea, Button, Tag components" />
+        <package name="@ant-design/icons" version="latest" usage="SmileOutlined, FrownOutlined icons for satisfaction selection" />
+        <package name="axios" version="^1.0.0" usage="HTTP client for API calls" />
+      </react>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="state-machine">办结: REVIEW_APPROVED → COMPLETED（终态），COMPLETED 是终态不可再转换到其他状态</constraint>
+    <constraint type="rbac">办结操作仅限市局角色（CITY_ADMIN, CITY_OPERATOR），使用 @Roles 装饰器实现</constraint>
+    <constraint type="sla">在办结时计算 isOverdue = (completedAt >= deadline)，此标记用于统计报表中的"超期办结"指标</constraint>
+    <constraint type="notification">办结时向分县局发送通知，通知内容包含满意度结果</constraint>
+    <constraint type="data-integrity">办结后状态不可再修改，completedAt、satisfaction 字段在办结时设置，之后不可更改</constraint>
+    <constraint type="validation">满意度为必填（SATISFIED | UNSATISFIED），办结备注可选最多500字</constraint>
+    <constraint type="ux">办结按钮为主按钮（警务深蓝 #1E3A5F），满意度单选使用 Radio.Group 带图标（满意=SmileOutlined，不满意=FrownOutlined），确认对话框提示"办结后将无法修改，请确认"</constraint>
+    <constraint type="transaction">使用 Serializable 事务隔离级别确保数据一致性，状态转换验证后再执行更新，集成 NotificationService 和 WorkflowLog</constraint>
+  </constraints>
+  <interfaces>
+    <interface name="PUT /api/complaints/:id/complete" kind="REST endpoint" signature="Request: CompleteComplaintDto { satisfaction: 'SATISFIED' | 'UNSATISFIED', comment?: string }; Response: ApiResponse&lt;Complaint&gt; { success: true, data: Complaint, message: string }" path="apps/api/src/modules/complaint/complaint.controller.ts" />
+    <interface name="completeComplaint" kind="service method" signature="async completeComplaint(tenant: TenantContext, id: string, dto: CompleteComplaintDto): Promise&lt;Complaint&gt;" path="apps/api/src/modules/complaint/complaint-workflow.service.ts" />
+    <interface name="CompleteComplaintDto" kind="DTO class" signature="class CompleteComplaintDto { @IsEnum(['SATISFIED', 'UNSATISFIED']) satisfaction: string; @IsOptional() @IsString() @MaxLength(500) comment?: string; }" path="apps/api/src/modules/complaint/dto/complete-complaint.dto.ts" />
+    <interface name="completeComplaint API method" kind="API client function" signature="completeComplaint: (id: string, data: CompleteComplaintDto) => http.put&lt;ApiResponse&lt;Complaint&gt;&gt;(`/complaints/${id}/complete`, data)" path="apps/web/src/services/complaint.ts" />
+    <interface name="CompleteModal" kind="React component" signature="React.FC&lt;{ visible: boolean; complaintId: string; onSuccess: () => void; onCancel: () => void }&gt;" path="apps/web/src/components/business/complaint/CompleteModal.tsx" />
+  </interfaces>
+  <tests>
+    <standards>
+后端测试使用 Jest 框架，位于 apps/api/src 目录。测试文件命名为 *.spec.ts。使用 PrismaService mock、TenantContext mock 进行单元测试。测试覆盖成功场景、失败场景（权限不足、状态校验失败）、边界条件（超期判断）。前端测试使用 Vitest（当前环境有问题，可创建骨架测试文件待修复后完善）。
+    </standards>
+    <locations>
+      <location>apps/api/src/modules/complaint/complaint-workflow.service.spec.ts - 后端服务测试</location>
+      <location>apps/web/src/components/business/complaint/__tests__/CompleteModal.test.tsx - 前端组件测试（骨架）</location>
+    </locations>
+    <ideas>
+      <test ac="AC4, AC5" desc="测试办结成功（正常情况，满意）- 验证状态转换为 COMPLETED，completedAt 已设置，satisfaction = SATISFIED，WorkflowLog 已记录" />
+      <test ac="AC4, AC5" desc="测试办结成功（正常情况，不满意）- 验证 satisfaction = UNSATISFIED" />
+      <test ac="AC5" desc="测试超期标记（completedAt >= deadline）- 验证 isOverdue = true" />
+      <test ac="AC5" desc="测试未超期办结（completedAt < deadline）- 验证 isOverdue = false" />
+      <test ac="AC10" desc="测试状态转换验证（非 REVIEW_APPROVED 状态）- 预期抛出 BadRequestException" />
+      <test ac="AC9" desc="测试权限控制（非市局用户）- 预期抛出 ForbiddenException 或 NotFoundException" />
+      <test ac="AC6" desc="测试通知发送 - 验证 NotificationService 被正确调用，通知包含投诉编号、办结时间、满意度" />
+      <test ac="AC2, AC3" desc="前端测试满意度必填验证 - 未选择满意度时提交应显示错误" />
+      <test ac="AC2" desc="前端测试备注字数限制 - 超过500字时应显示错误提示" />
+    </ideas>
+  </tests>
+</story-context>

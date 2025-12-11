@@ -1,0 +1,531 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>3</storyId>
+    <title>用户账号创建与管理</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-01</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/2-3-user-account-creation.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>系统管理员或分县局管理员</asA>
+    <iWant>创建和管理用户账号</iWant>
+    <soThat>让工作人员使用系统</soThat>
+    <tasks>
+      <task id="1" title="后端 User Module 扩展与 API 实现">
+        <subtask id="1.1">扩展 User Module（复用 Epic 1 和 Story 2.2 已创建的模块）</subtask>
+        <subtask id="1.2">实现 CreateUserDto 验证逻辑（包含密码复杂度验证）</subtask>
+        <subtask id="1.3">实现 UserService.create() 方法（用户名唯一性、organizationId 有效性、密码哈希）</subtask>
+        <subtask id="1.4">实现 validateRoleAssignment() 辅助方法（角色权限分配约束）</subtask>
+        <subtask id="1.5">实现 UserController.create() 方法（POST /api/users）</subtask>
+        <subtask id="1.6">实现 UserService.findAll() 方法（支持数据隔离和分页）</subtask>
+        <subtask id="1.7">实现 UserController.findAll() 方法（GET /api/users）</subtask>
+        <subtask id="1.8">配置 Prisma omit 或 class-transformer @Exclude 排除密码字段</subtask>
+      </task>
+      <task id="2" title="前端用户列表页面实现">
+        <subtask id="2.1">创建 UserManagementPage 组件（使用 Ant Design Table）</subtask>
+        <subtask id="2.2">实现用户列表查询逻辑（调用 GET /api/users）</subtask>
+        <subtask id="2.3">实现筛选功能（所属单位、角色、状态）</subtask>
+        <subtask id="2.4">实现分页（每页 20 条）</subtask>
+        <subtask id="2.5">添加"新建用户"按钮</subtask>
+      </task>
+      <task id="3" title="前端用户创建表单实现">
+        <subtask id="3.1">创建 UserForm 组件（使用 Ant Design Drawer）</subtask>
+        <subtask id="3.2">实现表单字段（用户名、真实姓名、所属部门、角色、手机号、邮箱、初始密码）</subtask>
+        <subtask id="3.3">实现 getRoleOptions() 辅助函数（根据当前用户角色过滤可选角色）</subtask>
+        <subtask id="3.4">实现"自动生成密码"按钮</subtask>
+        <subtask id="3.5">实现表单验证（前端验证规则与后端一致）</subtask>
+        <subtask id="3.6">实现表单提交逻辑（调用 POST /api/users）</subtask>
+        <subtask id="3.7">实现成功提示对话框（显示用户名和初始密码，提供复制功能）</subtask>
+      </task>
+      <task id="4" title="所属部门下拉框（数据隔离）实现">
+        <subtask id="4.1">扩展或创建 UnitSelector 组件</subtask>
+        <subtask id="4.2">实现组织列表过滤逻辑（根据当前用户角色）</subtask>
+        <subtask id="4.3">集成到 UserForm</subtask>
+      </task>
+      <task id="5" title="共享类型与工具函数">
+        <subtask id="5.1">在 @minyisuqiu/shared 中定义角色中文名称映射</subtask>
+        <subtask id="5.2">创建密码生成工具函数 generateRandomPassword()</subtask>
+        <subtask id="5.3">创建密码验证正则常量（前后端共享）</subtask>
+      </task>
+      <task id="6" title="单元测试与集成测试">
+        <subtask id="6.1">后端单元测试：UserService.create()</subtask>
+        <subtask id="6.2">后端单元测试：validateRoleAssignment()</subtask>
+        <subtask id="6.3">后端集成测试：POST /api/users</subtask>
+        <subtask id="6.4">后端集成测试：GET /api/users（数据隔离）</subtask>
+        <subtask id="6.5">前端单元测试：UserForm</subtask>
+        <subtask id="6.6">前端单元测试：UnitSelector</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1" priority="high">
+      <title>用户创建表单与必填字段（FR12）</title>
+      <given>系统管理员或分县局管理员登录系统</given>
+      <when>进入"账号管理"页面并点击"新建用户"按钮</when>
+      <then>
+        - 显示用户创建表单，包含字段：用户名、真实姓名、所属部门、角色、手机号、邮箱、初始密码
+        - 所有必填字段为空时，"保存"按钮禁用或提示错误
+      </then>
+    </criterion>
+    <criterion id="AC2" priority="high">
+      <title>数据隔离与组织范围限制（FR17）</title>
+      <given>分县局管理员（DistrictAdmin）或市局管理员（CityAdmin）创建用户</given>
+      <when>选择"所属部门"下拉框</when>
+      <then>
+        - 分县局管理员：只能选择本单位及其子部门
+        - 市局管理员：可以选择市局和所有下级单位
+      </then>
+    </criterion>
+    <criterion id="AC3" priority="high">
+      <title>角色权限分配约束（FR16）</title>
+      <given>不同角色管理员创建用户</given>
+      <when>选择"角色"下拉框</when>
+      <then>
+        - 系统管理员：可分配所有 6 种角色
+        - 市局管理员：只能分配 CITY_OPERATOR, DISTRICT_ADMIN, DISTRICT_HANDLER, TRANSFER_HANDLER
+        - 分县局管理员：只能分配 DISTRICT_HANDLER
+      </then>
+    </criterion>
+    <criterion id="AC4" priority="high">
+      <title>后端 API 创建用户成功响应（FR12）</title>
+      <given>管理员填写完整的用户创建表单</given>
+      <when>点击"保存"按钮，调用 POST /api/users</when>
+      <then>
+        - 后端验证通过，返回 201 Created
+        - 响应包含创建的用户对象（排除 password 字段）
+        - 前端显示成功消息："用户创建成功"
+      </then>
+    </criterion>
+    <criterion id="AC5" priority="high">
+      <title>用户名唯一性校验（FR12）</title>
+      <given>系统中已存在用户名为 "zhangsan" 的用户</given>
+      <when>管理员尝试创建新用户，用户名填写 "zhangsan"</when>
+      <then>
+        - 后端返回 409 Conflict 错误
+        - 错误消息："用户名已存在"
+        - 前端表单显示用户名字段错误提示
+      </then>
+    </criterion>
+    <criterion id="AC6" priority="critical">
+      <title>密码复杂度验证（FR5）</title>
+      <given>管理员在用户创建表单中填写初始密码</given>
+      <when>密码不满足复杂度要求（最小 8 位，包含大小写字母和数字）</when>
+      <then>
+        - 后端返回 400 Bad Request 错误
+        - 错误消息："密码必须包含大小写字母和数字，且不少于 8 位"
+        - 前端表单实时验证密码，显示提示信息
+      </then>
+    </criterion>
+    <criterion id="AC7" priority="high">
+      <title>组织ID有效性校验（FR12）</title>
+      <given>管理员提交用户创建表单，organizationId 为无效ID</given>
+      <when>后端接收请求</when>
+      <then>
+        - 返回 400 Bad Request 错误
+        - 错误消息："所属组织不存在"
+      </then>
+    </criterion>
+    <criterion id="AC8" priority="critical">
+      <title>密码哈希存储与安全响应（NFR-S1）</title>
+      <given>用户创建成功</given>
+      <when>查询数据库 users 表</when>
+      <then>
+        - password 字段存储 bcrypt 哈希值（以 "$2b$10$" 开头）
+        - 所有用户 API 响应不包含 password 字段
+      </then>
+    </criterion>
+    <criterion id="AC9" priority="high">
+      <title>用户列表查询与数据隔离（FR12, FR17）</title>
+      <given>不同角色用户登录</given>
+      <when>访问 GET /api/users</when>
+      <then>
+        - 市局用户：返回所有用户列表
+        - 分县局用户：只返回本单位用户
+        - 使用 DataScopeGuard 自动注入查询条件
+      </then>
+    </criterion>
+    <criterion id="AC10" priority="medium">
+      <title>前端用户列表与筛选（FR12）</title>
+      <given>管理员访问"系统管理 > 用户管理"页面</given>
+      <when>页面加载完成</when>
+      <then>
+        - 显示用户列表表格（用户名、真实姓名、所属单位、角色、状态、操作）
+        - 支持按单位、角色、状态筛选
+        - 支持分页（每页 20 条）
+      </then>
+    </criterion>
+    <criterion id="AC11" priority="medium">
+      <title>用户创建表单交互（UX）</title>
+      <given>管理员点击"新建用户"按钮</given>
+      <when>表单打开</when>
+      <then>
+        - 使用 Ant Design Drawer 组件（右侧滑出）
+        - 初始密码字段提供"自动生成"按钮
+        - 初始密码显示"眼睛"图标（切换显示/隐藏）
+        - 提交成功后，Drawer 关闭，用户列表自动刷新
+      </then>
+    </criterion>
+    <criterion id="AC12" priority="medium">
+      <title>初始密码显示与复制（UX）</title>
+      <given>用户创建成功</given>
+      <when>前端收到成功响应</when>
+      <then>
+        - 弹出成功提示对话框，显示用户名和初始密码
+        - 提供"复制密码"按钮
+        - 提示"请将密码告知用户并提醒其首次登录后修改密码"
+      </then>
+    </criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic 2 技术规范 - 组织架构管理</title>
+        <section>Detailed Design - Services and Modules</section>
+        <snippet>定义 UserService.create() 方法实现：检查用户名唯一性、验证 organizationId 有效性、使用 bcrypt 哈希密码、验证角色分配权限、保存用户到数据库并排除 password 字段返回。</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic 2 技术规范 - 组织架构管理</title>
+        <section>Data Models and Contracts - CreateUserDto</section>
+        <snippet>CreateUserDto 包含字段：username (@IsString, @MinLength(4), @MaxLength(20)), password (@IsString, @MinLength(8), @Matches 密码正则), realName, email (@IsOptional, @IsEmail), phone, organizationId (@IsUUID), role (@IsEnum(UserRole))</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic 2 技术规范 - 组织架构管理</title>
+        <section>APIs and Interfaces - User API</section>
+        <snippet>POST /api/users 创建用户（权限：SystemAdmin, CityAdmin, DistrictAdmin），GET /api/users 获取用户列表（支持数据隔离和分页），响应排除 password 字段。错误码：USERNAME_EXISTS (409), INVALID_PARENT_ORG (400), UNAUTHORIZED_ORG_ACCESS (403)</snippet>
+      </doc>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-2.md</path>
+        <title>Epic 2 技术规范 - 组织架构管理</title>
+        <section>Workflows and Sequencing - 工作流 2</section>
+        <snippet>市局管理员创建用户账号流程：访问用户管理页面 → 填写表单（用户名、密码、所属单位、角色等）→ 后端验证（唯一性、复杂度、organizationId、权限）→ bcrypt 加密密码 → 保存用户 → 返回用户对象（排除密码）→ 显示成功消息</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/security-architecture.md</path>
+        <title>安全架构</title>
+        <section>密码管理与重置机制</section>
+        <snippet>密码复杂度要求：最小 8 位，最大 32 位，必须包含大小写字母和数字。使用 bcrypt 哈希（cost factor 10）。密码验证正则：/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/。管理员重置密码生成 8 位临时密码，用户首次登录后强制修改。</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>数据架构</title>
+        <section>核心数据模型 - User 模型</section>
+        <snippet>User 表字段：id (UUID), username (unique), password (bcrypt hash), realName, phone, email, organizationId (FK), roles (Role[]), status (UserStatus), createdAt, updatedAt。关联：organization (Organization), complaints (Complaint[])</snippet>
+      </doc>
+      <doc>
+        <path>docs/ux-design-specification.md</path>
+        <title>UX 设计规范</title>
+        <section>Color System</section>
+        <snippet>主色调：警务深蓝 #1E3A5F（导航栏、主按钮）。状态色：成功绿 #10B981（已办结），警告橙 #F59E0B（即将超期），错误红 #EF4444（已超期）。表单使用 Ant Design Drawer 组件（右侧滑出），提供自动生成密码按钮和密码显示/隐藏切换。</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics/epic-2-组织架构管理.md</path>
+        <title>Epic 2 - 组织架构管理</title>
+        <section>Story 2.3</section>
+        <snippet>用户账号创建与管理：管理员可创建用户账号并分配角色，分县局管理员只能选择本单位部门，支持密码复杂度验证、用户名唯一性校验、初始密码自动生成或手动输入。数据隔离确保分县局管理员只能管理本单位用户。</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/user/user.module.ts</path>
+        <kind>module</kind>
+        <symbol>UserModule</symbol>
+        <lines>all</lines>
+        <reason>User 模块定义，本 Story 需要扩展此模块添加创建用户功能</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/user/user.service.ts</path>
+        <kind>service</kind>
+        <symbol>UserService</symbol>
+        <lines>all</lines>
+        <reason>用户服务层，需实现 create() 和 findAll() 方法，处理用户创建业务逻辑</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/user/user.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>UserController</symbol>
+        <lines>all</lines>
+        <reason>用户控制器，需实现 POST /api/users 和 GET /api/users 端点</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/user/dto/create-user.dto.ts</path>
+        <kind>dto</kind>
+        <symbol>CreateUserDto</symbol>
+        <lines>all</lines>
+        <reason>创建用户 DTO，需添加密码复杂度验证装饰器</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/auth/auth.service.ts</path>
+        <kind>service</kind>
+        <symbol>AuthService</symbol>
+        <lines>all</lines>
+        <reason>认证服务，提供 hashPassword() 方法用于密码哈希</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/organization/organization.service.ts</path>
+        <kind>service</kind>
+        <symbol>OrganizationService</symbol>
+        <lines>all</lines>
+        <reason>组织服务，需调用 findOne() 验证 organizationId 有效性</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/prisma/schema.prisma</path>
+        <kind>schema</kind>
+        <symbol>User, Organization, UserRole</symbol>
+        <lines>8-26, 29-47, 180-187</lines>
+        <reason>数据库 schema 定义 User 模型和 UserRole 枚举，本 Story 依赖这些定义</reason>
+      </artifact>
+      <artifact>
+        <path>apps/web/src/services/user.ts</path>
+        <kind>service</kind>
+        <symbol>userService</symbol>
+        <lines>all</lines>
+        <reason>前端用户 API 服务，需实现调用后端 POST /api/users 和 GET /api/users</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <backend>
+        <dependency name="@nestjs/common" version="^11.0.1" purpose="NestJS 核心，提供 Controller、Service、Guard 等" />
+        <dependency name="@nestjs/jwt" version="^11.0.0" purpose="JWT 认证，JwtAuthGuard 验证用户身份" />
+        <dependency name="@prisma/client" version="^7.0.1" purpose="ORM 客户端，User 和 Organization 模型操作" />
+        <dependency name="bcrypt" version="^6.0.0" purpose="密码哈希加密（cost factor 10）" />
+        <dependency name="class-validator" version="^0.14.3" purpose="DTO 验证装饰器（@IsString, @Matches 等）" />
+        <dependency name="class-transformer" version="^0.5.1" purpose="排除响应中的敏感字段（@Exclude）" />
+      </backend>
+      <frontend>
+        <dependency name="antd" version="^6.0.0" purpose="UI 组件库（Table, Drawer, Form, Input 等）" />
+        <dependency name="axios" version="^1.13.2" purpose="HTTP 客户端，调用后端 API" />
+        <dependency name="zustand" version="^5.0.8" purpose="状态管理，存储用户列表和当前用户信息" />
+      </frontend>
+      <shared>
+        <dependency name="@minyisuqiu/shared" purpose="共享类型、枚举、工具函数（UserRole, generateRandomPassword, PASSWORD_REGEX）" />
+      </shared>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture">
+      <title>模块化架构</title>
+      <description>遵循 NestJS 模块化架构：Module + Service + Controller + DTO。UserModule 需导入 AuthModule 和 OrganizationModule 以使用其服务。</description>
+    </constraint>
+    <constraint type="security">
+      <title>密码安全</title>
+      <description>密码必须使用 bcrypt 哈希存储（cost factor 10），所有 API 响应必须排除 password 字段。前后端密码验证规则必须一致（使用共享正则表达式）。</description>
+    </constraint>
+    <constraint type="data-isolation">
+      <title>数据隔离</title>
+      <description>分县局管理员只能创建本单位用户，只能查询本单位用户列表。使用 DataScopeGuard 或在 Service 层手动实现隔离逻辑。</description>
+    </constraint>
+    <constraint type="validation">
+      <title>前后端一致性</title>
+      <description>前端表单验证规则必须与后端 DTO 验证规则一致。密码复杂度、用户名长度、必填字段等规则通过 @minyisuqiu/shared 共享。</description>
+    </constraint>
+    <constraint type="testing">
+      <title>测试覆盖率</title>
+      <description>单元测试覆盖率 ≥ 80%。必须测试密码哈希、用户名唯一性、角色权限校验、数据隔离等关键逻辑。</description>
+    </constraint>
+    <constraint type="ux">
+      <title>用户体验</title>
+      <description>使用 Ant Design Drawer 组件（右侧滑出）展示用户表单。提供自动生成密码按钮，成功后显示初始密码并支持复制。操作响应时间 &lt; 1s。</description>
+    </constraint>
+    <constraint type="code-organization">
+      <title>文件大小限制</title>
+      <description>每个 TypeScript 文件不超过 200 行。如文件过大，需拆分为多个子模块或提取辅助函数。</description>
+    </constraint>
+  </constraints>
+  <interfaces>
+    <interface>
+      <name>POST /api/users</name>
+      <kind>REST API</kind>
+      <signature>
+        POST /api/users
+        Headers: Authorization: Bearer &lt;jwt_token&gt;
+        Body: CreateUserDto { username, password, realName, email?, phone?, organizationId, role }
+        Response: 201 Created { success: true, data: User (without password) }
+        Errors: 400 (validation), 409 (username exists), 403 (unauthorized)
+      </signature>
+      <path>apps/api/src/modules/user/user.controller.ts</path>
+    </interface>
+    <interface>
+      <name>GET /api/users</name>
+      <kind>REST API</kind>
+      <signature>
+        GET /api/users?page=1&amp;pageSize=20&amp;organizationId=&amp;role=&amp;isActive=
+        Headers: Authorization: Bearer &lt;jwt_token&gt;
+        Response: 200 OK { success: true, data: User[], total: number }
+        Note: 数据隔离自动应用（分县局用户只看本单位）
+      </signature>
+      <path>apps/api/src/modules/user/user.controller.ts</path>
+    </interface>
+    <interface>
+      <name>UserService.create()</name>
+      <kind>Service Method</kind>
+      <signature>
+        async create(createUserDto: CreateUserDto, currentUser: AuthenticatedUser): Promise&lt;User&gt;
+        - 验证用户名唯一性
+        - 验证 organizationId 有效性
+        - 验证角色分配权限（调用 validateRoleAssignment）
+        - 哈希密码（bcrypt.hash）
+        - 保存用户到数据库
+        - 返回用户对象（排除 password）
+      </signature>
+      <path>apps/api/src/modules/user/user.service.ts</path>
+    </interface>
+    <interface>
+      <name>UserService.validateRoleAssignment()</name>
+      <kind>Service Method</kind>
+      <signature>
+        private validateRoleAssignment(currentUserRole: UserRole, targetRole: UserRole): void
+        - SystemAdmin 可分配所有角色
+        - CityAdmin 不能分配 SYSTEM_ADMIN 和 CITY_ADMIN
+        - DistrictAdmin 只能分配 DISTRICT_HANDLER
+        - 不满足条件抛出 ForbiddenException
+      </signature>
+      <path>apps/api/src/modules/user/user.service.ts</path>
+    </interface>
+    <interface>
+      <name>generateRandomPassword()</name>
+      <kind>Utility Function</kind>
+      <signature>
+        export function generateRandomPassword(length: number = 8): string
+        - 生成包含大小写字母和数字的随机密码
+        - 默认长度 8 位
+        - 排除易混淆字符（0, O, l, 1）
+      </signature>
+      <path>packages/shared/src/utils/password-generator.ts</path>
+    </interface>
+    <interface>
+      <name>UserForm 组件</name>
+      <kind>React Component</kind>
+      <signature>
+        interface UserFormProps {
+          visible: boolean;
+          onCancel: () =&gt; void;
+          onSuccess: () =&gt; void;
+          mode: 'create' | 'edit';
+          initialValues?: Partial&lt;User&gt;;
+        }
+        - 使用 Ant Design Drawer
+        - 提供自动生成密码按钮
+        - 前端验证规则与后端一致
+        - 成功后显示初始密码对话框
+      </signature>
+      <path>apps/web/src/components/business/UserForm.tsx</path>
+    </interface>
+  </interfaces>
+  <tests>
+    <standards>
+      <framework>Jest</framework>
+      <coverage>单元测试覆盖率目标 ≥ 80%</coverage>
+      <approach>
+        - 后端单元测试：测试 Service 层业务逻辑（UserService.create, validateRoleAssignment）
+        - 后端集成测试：测试完整 API 流程（POST /api/users, GET /api/users）
+        - 前端组件测试：使用 Vitest + React Testing Library 测试 UserForm 和 UnitSelector
+        - E2E 测试：验证关键用户路径（创建用户 → 查询用户 → 数据隔离）
+      </approach>
+      <key-scenarios>
+        - 密码哈希验证：确保密码使用 bcrypt 存储，响应不包含密码字段
+        - 用户名唯一性：重复用户名返回 409 错误
+        - 密码复杂度：弱密码返回 400 错误，前端实时验证
+        - 角色权限校验：DistrictAdmin 不能分配 SYSTEM_ADMIN 角色
+        - 数据隔离：分县局用户只能查询本单位用户列表
+      </key-scenarios>
+    </standards>
+    <locations>
+      <backend>
+        - apps/api/src/modules/user/user.service.spec.ts (单元测试)
+        - apps/api/test/user.e2e-spec.ts (集成测试)
+      </backend>
+      <frontend>
+        - apps/web/src/components/business/UserForm.test.tsx
+        - apps/web/src/components/business/UnitSelector.test.tsx
+      </frontend>
+    </locations>
+    <ideas>
+      <test-case id="T1" criterion="AC4, AC5, AC6">
+        <title>UserService.create() 成功创建用户</title>
+        <setup>Mock Prisma client, AuthService, OrganizationService</setup>
+        <action>调用 userService.create() 传入有效的 CreateUserDto</action>
+        <assertion>
+          - 密码使用 bcrypt.hash 加密
+          - 用户保存到数据库
+          - 返回的用户对象不包含 password 字段
+        </assertion>
+      </test-case>
+      <test-case id="T2" criterion="AC5">
+        <title>用户名已存在返回 ConflictException</title>
+        <setup>Mock Prisma findUnique 返回已存在用户</setup>
+        <action>调用 userService.create() 传入重复用户名</action>
+        <assertion>抛出 ConflictException，错误消息包含"用户名已存在"</assertion>
+      </test-case>
+      <test-case id="T3" criterion="AC6">
+        <title>密码复杂度不足返回 BadRequestException</title>
+        <setup>CreateUserDto 密码字段使用弱密码（如 "abc123"）</setup>
+        <action>class-validator 验证 DTO</action>
+        <assertion>验证失败，错误消息包含"密码必须包含大小写字母和数字"</assertion>
+      </test-case>
+      <test-case id="T4" criterion="AC3">
+        <title>validateRoleAssignment() 角色权限校验</title>
+        <setup>准备不同角色组合：(DistrictAdmin, SYSTEM_ADMIN), (CityAdmin, DISTRICT_HANDLER)</setup>
+        <action>调用 validateRoleAssignment(currentRole, targetRole)</action>
+        <assertion>
+          - DistrictAdmin 分配 SYSTEM_ADMIN 抛出 ForbiddenException
+          - CityAdmin 分配 DISTRICT_HANDLER 不抛出异常
+        </assertion>
+      </test-case>
+      <test-case id="T5" criterion="AC9">
+        <title>GET /api/users 数据隔离集成测试</title>
+        <setup>创建分县局 A、B，各自创建用户</setup>
+        <action>
+          1. 分县局 A 用户登录，调用 GET /api/users
+          2. 市局用户登录，调用 GET /api/users
+        </action>
+        <assertion>
+          - 分县局 A 用户只能看到 A 的用户
+          - 市局用户可以看到所有用户
+        </assertion>
+      </test-case>
+      <test-case id="T6" criterion="AC11, AC12">
+        <title>UserForm 组件表单提交测试</title>
+        <setup>渲染 UserForm 组件，mock axios.post</setup>
+        <action>
+          1. 填写表单（用户名、密码等）
+          2. 点击"自动生成密码"按钮
+          3. 提交表单
+        </action>
+        <assertion>
+          - 自动生成密码填充到密码字段
+          - 提交后调用 POST /api/users
+          - 成功后显示初始密码对话框
+          - Drawer 关闭
+        </assertion>
+      </test-case>
+      <test-case id="T7" criterion="AC2">
+        <title>UnitSelector 数据隔离测试</title>
+        <setup>渲染 UnitSelector，传入 currentUserRole=DistrictAdmin, currentUserOrgId=A</setup>
+        <action>打开组织下拉框</action>
+        <assertion>
+          - 只显示组织 A 及其子部门
+          - 不显示其他分县局或市局
+        </assertion>
+      </test-case>
+      <test-case id="T8" criterion="AC8">
+        <title>密码哈希存储验证</title>
+        <setup>创建用户，明文密码 "Test1234"</setup>
+        <action>查询数据库 users 表</action>
+        <assertion>
+          - password 字段以 "$2b$10$" 开头
+          - password 字段长度约 60 字符（bcrypt hash）
+          - 调用 bcrypt.compare("Test1234", hash) 返回 true
+        </assertion>
+      </test-case>
+    </ideas>
+  </tests>
+</story-context>

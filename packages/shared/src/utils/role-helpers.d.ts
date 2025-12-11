@@ -1,0 +1,11 @@
+import type { PermissionKey } from '../constants/permissions.js';
+import { UserRole } from '../types/prisma-enums.js';
+export declare const isSystemAdmin: (role?: UserRole | null) => role is UserRole;
+export declare const isCityLevel: (role?: UserRole | null) => boolean;
+export declare const isDistrictLevel: (role?: UserRole | null) => boolean;
+export declare const isTransferLevel: (role?: UserRole | null) => boolean;
+export declare const getAssignableRoles: (role: UserRole) => UserRole[];
+export declare const canAssignRole: (operatorRole: UserRole, targetRole: UserRole) => boolean;
+export declare const getPermissionDefinition: (permission: PermissionKey) => import("../constants/permissions.js").PermissionDefinition;
+export declare const hasPermission: (role: UserRole, permission: PermissionKey) => boolean;
+export declare const formatRequiredRolesMessage: (requiredRoles: UserRole[]) => string;

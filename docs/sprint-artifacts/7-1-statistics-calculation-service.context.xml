@@ -1,0 +1,326 @@
+<story-context id=".bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>7</epicId>
+    <storyId>1</storyId>
+    <title>统计数据计算服务</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-09</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/sprint-artifacts/7-1-statistics-calculation-service.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>开发团队</asA>
+    <iWant>实现统计数据计算服务</iWant>
+    <soThat>为报表和图表提供准确的数据</soThat>
+    <tasks>
+      <task id="1" title="后端数据库索引优化">
+        <subtask id="1.1">创建 Prisma 迁移文件添加统计查询索引</subtask>
+        <subtask id="1.2">验证迁移文件正确性</subtask>
+        <subtask id="1.3">执行数据库迁移</subtask>
+      </task>
+      <task id="2" title="后端 DTO 定义">
+        <subtask id="2.1">创建 StatisticsOverviewDto（13个核心指标字段）</subtask>
+        <subtask id="2.2">创建 StatisticsQueryDto（筛选参数 + 验证装饰器）</subtask>
+      </task>
+      <task id="3" title="后端统计服务实现">
+        <subtask id="3.1">创建 statistics module/service/controller</subtask>
+        <subtask id="3.2">实现 calculateOverview 方法（13个指标计算逻辑）</subtask>
+        <subtask id="3.3">实现 calculateRepeatComplaints 辅助方法</subtask>
+      </task>
+      <task id="4" title="后端缓存机制">
+        <subtask id="4.1">配置缓存驱动（内存缓存或Redis）</subtask>
+        <subtask id="4.2">实现缓存Service（get/set方法，TTL 5分钟）</subtask>
+        <subtask id="4.3">在 calculateOverview 集成缓存逻辑</subtask>
+      </task>
+      <task id="5" title="后端 API 端点">
+        <subtask id="5.1">实现 GET /statistics/overview 端点</subtask>
+        <subtask id="5.2">实现错误处理和边界情况处理</subtask>
+      </task>
+      <task id="6" title="后端单元测试">
+        <subtask id="6.1">创建 statistics.service.spec.ts（8+测试用例）</subtask>
+        <subtask id="6.2">创建 statistics.controller.spec.ts（权限、入参、错误测试）</subtask>
+      </task>
+      <task id="7" title="后端集成到模块系统">
+        <subtask id="7.1">在 app.module.ts 导入 StatisticsModule</subtask>
+        <subtask id="7.2">验证路由注册</subtask>
+        <subtask id="7.3">验证权限拦截和数据隔离工作正常</subtask>
+      </task>
+      <task id="8" title="前端 API 服务集成">
+        <subtask id="8.1">创建 services/statistics.ts（fetchStatisticsOverview方法）</subtask>
+        <subtask id="8.2">定义 TypeScript 类型（StatisticsOverviewDto, StatisticsQueryParams）</subtask>
+      </task>
+      <task id="9" title="后端集成测试与验证">
+        <subtask id="9.1">运行单元测试套件</subtask>
+        <subtask id="9.2">性能测试（5000条数据查询 < 2秒）</subtask>
+        <subtask id="9.3">手动测试API端点</subtask>
+      </task>
+      <task id="10" title="代码质量检查">
+        <subtask id="10.1">代码审查（文件大小、命名规范）</subtask>
+        <subtask id="10.2">TypeScript 类型检查</subtask>
+        <subtask id="10.3">代码格式化和 lint</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <ac id="AC1" priority="critical" frs="FR65, FR67">
+      <title>核心统计指标计算</title>
+      <description>后端实现13项核心统计指标的计算逻辑：投诉总量、超期件数/率、退回件数/率、满意件数/不满意件数/满意率、重复投诉次数、环比、同比、比重、百警投诉数</description>
+      <verification>调用 GET /api/statistics/overview，返回正确的 StatisticsOverviewDto 数据结构，所有指标计算精度正确</verification>
+    </ac>
+    <ac id="AC2" priority="critical" frs="FR65">
+      <title>多维度筛选支持</title>
+      <description>支持按时间范围（startDate, endDate）、单位（organizationId）、类别（category）进行筛选，分县局用户自动限制为本单位数据</description>
+      <verification>使用不同筛选参数组合调用API，数据正确过滤和聚合</verification>
+    </ac>
+    <ac id="AC3" priority="high" frs="FR67">
+      <title>环比同比计算准确性</title>
+      <description>支持按月、按年维度正确计算环比和同比，无历史数据时返回0或null</description>
+      <verification>验证环比同比计算逻辑准确性，测试不同时间维度</verification>
+    </ac>
+    <ac id="AC4" priority="medium" frs="NFR-P1">
+      <title>数据缓存策略</title>
+      <description>实现5分钟缓存机制（内存或Redis），缓存key包含metric/org/category/dateRange</description>
+      <verification>验证缓存命中和未命中场景，缓存有效期为5分钟</verification>
+    </ac>
+    <ac id="AC5" priority="critical" frs="FR65">
+      <title>API 契约 - 统计概览端点</title>
+      <description>实现 GET /api/statistics/overview 端点，接受query参数（startDate, endDate, organizationId?, category?），返回统一响应格式</description>
+      <verification>API契约符合规范，已认证用户有权限访问，数据隔离自动应用</verification>
+    </ac>
+    <ac id="AC6" priority="high" frs="FR65">
+      <title>错误处理与边界情况</title>
+      <description>处理日期范围无效、聚合失败等异常，返回明确错误响应（INVALID_DATE_RANGE, UNSUPPORTED_CATEGORY, DATABASE_ERROR）</description>
+      <verification>测试各种错误场景，验证错误响应包含正确的HTTP状态码和错误消息</verification>
+    </ac>
+    <ac id="AC7" priority="high" frs="NFR-P1">
+      <title>性能指标</title>
+      <description>查询5000条投诉记录响应时间 < 2秒（90%请求），缓存命中时 < 100ms</description>
+      <verification>性能测试验证响应时间符合要求</verification>
+    </ac>
+    <ac id="AC8" priority="high" frs="FR65">
+      <title>数据库查询优化</title>
+      <description>添加数据库索引优化性能：complaints(status, createdAt), complaints(assignedOrgId, createdAt), workflow_logs(complaintId, action)</description>
+      <verification>迁移文件创建成功，索引应用后查询性能提升</verification>
+    </ac>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/sprint-artifacts/tech-spec-epic-7.md</path>
+        <title>Epic 7 Technical Specification</title>
+        <section>System Architecture Alignment, Detailed Design, APIs and Interfaces</section>
+        <snippet>定义了StatisticsModule的后端模块定位、数据层查询策略、缓存机制（5分钟TTL）、权限与数据隔离模式、12项统计指标计算公式和API端点规范</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics/epic-7-统计分析与可视化.md</path>
+        <title>Epic 7 Story Definition</title>
+        <section>Story 7.1 - 统计数据计算服务</section>
+        <snippet>定义了Story 7.1的用户故事、13项核心指标计算逻辑、多维度筛选支持、缓存策略、API契约和错误处理规范</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/data-architecture.md</path>
+        <title>Data Architecture</title>
+        <section>Core Data Models - Complaint, WorkflowLog, Organization, Holiday tables</section>
+        <snippet>完整的Prisma schema定义，包括Complaint表（包含status, createdAt, assignedOrgId, isOverdue字段）、WorkflowLog表（用于统计退回率）和Organization表（含police_count字段用于百警投诉数计算）</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/novel-pattern-designs.md</path>
+        <title>Novel Pattern Designs - Multi-Tenant Data Isolation</title>
+        <section>Multi-Tenant Data Isolation Pattern</section>
+        <snippet>使用TenantInterceptor进行多租户数据隔离，市局用户可查看全局数据，分县局用户自动限制为本单位数据，确保organizationId筛选的正确性</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/api-contracts.md</path>
+        <title>API Contracts</title>
+        <section>统一响应格式, API端点规范</section>
+        <snippet>定义了统一的成功/错误响应格式，包括success boolean、data字段、error code和message，GET /api/statistics/overview端点的权限为已认证用户</snippet>
+      </doc>
+      <doc>
+        <path>docs/architecture/performance-considerations.md</path>
+        <title>Performance Considerations</title>
+        <section>数据库优化, 性能目标, 报表导出性能策略</section>
+        <snippet>性能目标：核心操作响应&lt;2秒(P90)、图表加载&lt;5秒、报表导出&lt;30秒(5000条)；数据库索引优化策略；流式导出Excel避免内存溢出</snippet>
+      </doc>
+    </docs>
+    <code>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.controller.ts</path>
+        <kind>controller</kind>
+        <symbol>ComplaintController</symbol>
+        <reason>参考REST Controller的实现模式：装饰器使用、路由定义、权限验证（JwtAuthGuard, RolesGuard）、响应格式化、TenantContext注入</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.module.ts</path>
+        <kind>module</kind>
+        <symbol>ComplaintModule</symbol>
+        <reason>参考NestJS Module的结构：imports/controllers/providers/exports的标准模式。StatisticsModule应参考此模式导入PrismaModule、CommonModule等</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/app.module.ts</path>
+        <kind>module</kind>
+        <symbol>AppModule</symbol>
+        <reason>应用模块需要在此导入StatisticsModule，使用APP_INTERCEPTOR注册TenantInterceptor进行全局数据隔离</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/interceptors/tenant.interceptor.ts</path>
+        <kind>interceptor</kind>
+        <symbol>TenantInterceptor</symbol>
+        <reason>关键的多租户拦截器，自动为请求上下文注入organizationId，统计API需要在此基础上工作以确保数据隔离</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/common/decorators/current-tenant.decorator.ts</path>
+        <kind>decorator</kind>
+        <symbol>@CurrentTenant()</symbol>
+        <reason>获取当前租户上下文的装饰器，StatisticsController需要使用此装饰器获取organizationId进行数据过滤</reason>
+      </artifact>
+      <artifact>
+        <path>packages/shared/src/types/complaint.ts</path>
+        <kind>types</kind>
+        <symbol>Complaint, ComplaintQueryParams</symbol>
+        <reason>参考共享类型定义的位置。StatisticsOverviewDto和StatisticsQueryParams应在packages/shared/src/types/statistics.ts中定义</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/modules/complaint/complaint.service.ts</path>
+        <kind>service</kind>
+        <symbol>ComplaintService</symbol>
+        <reason>参考Service层与Prisma ORM的集成模式，特别是如何使用PrismaService进行数据库查询和聚合</reason>
+      </artifact>
+      <artifact>
+        <path>apps/api/src/prisma/prisma.module.ts</path>
+        <kind>module</kind>
+        <symbol>PrismaModule</symbol>
+        <reason>提供PrismaService供StatisticsModule导入，进行数据库操作</reason>
+      </artifact>
+    </code>
+    <dependencies>
+      <dependency>
+        <name>@nestjs/common</name>
+        <version>^10.x</version>
+        <purpose>NestJS核心装饰器和类</purpose>
+      </dependency>
+      <dependency>
+        <name>@nestjs/core</name>
+        <version>^10.x</version>
+        <purpose>NestJS核心模块系统</purpose>
+      </dependency>
+      <dependency>
+        <name>@prisma/client</name>
+        <version>^6.x</version>
+        <purpose>ORM库，进行数据库查询和聚合（groupBy, aggregate）</purpose>
+      </dependency>
+      <dependency>
+        <name>class-validator</name>
+        <version>^0.x</version>
+        <purpose>DTO字段验证装饰器</purpose>
+      </dependency>
+      <dependency>
+        <name>class-transformer</name>
+        <version>^0.x</version>
+        <purpose>DTO转换和序列化</purpose>
+      </dependency>
+      <dependency>
+        <name>@minyisuqiu/shared</name>
+        <version>workspace:*</version>
+        <purpose>共享类型和常量（UserRole, TenantContext等）</purpose>
+      </dependency>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint id="C1" priority="critical" category="architecture">
+      <title>NestJS模块化约束</title>
+      <description>StatisticsModule必须遵循NestJS模块化设计：明确定义imports/controllers/providers/exports，避免循环依赖。Services应私有化为providers，仅导出必要的公共接口</description>
+      <implication>代码可维护性、可测试性和模块解耦</implication>
+    </constraint>
+    <constraint id="C2" priority="critical" category="data-isolation">
+      <title>多租户数据隔离</title>
+      <description>StatisticsController的所有API端点必须使用@CurrentTenant()装饰器获取organizationId，在查询前应用TenantInterceptor的数据隔离。市局用户(City)可查看全局数据，分县局用户(District)自动限制为本单位数据</description>
+      <implication>确保数据安全性和合规性</implication>
+    </constraint>
+    <constraint id="C3" priority="critical" category="performance">
+      <title>查询性能约束</title>
+      <description>统计查询必须在< 2秒内完成（90%请求），缓存命中时< 100ms。必须使用数据库索引优化：complaints(status, createdAt), complaints(assignedOrgId, createdAt), workflow_logs(complaintId, action)</description>
+      <implication>系统可用性和用户体验</implication>
+    </constraint>
+    <constraint id="C4" priority="high" category="coding-standards">
+      <title>文件大小限制</title>
+      <description>每个TypeScript文件不超过200行。StatisticsService、StatisticsController等应拆分为多个文件维持可读性和单一职责</description>
+      <implication>代码质量和可维护性</implication>
+    </constraint>
+    <constraint id="C5" priority="high" category="coding-standards">
+      <title>文件夹组织</title>
+      <description>modules/statistics/目录下文件不超过8个。应组织为：statistics.module.ts, statistics.controller.ts, statistics.service.ts, dto/子目录（统计概览、查询参数DTOs）</description>
+      <implication>目录结构清晰，易于导航</implication>
+    </constraint>
+    <constraint id="C6" priority="high" category="api-design">
+      <title>API响应格式约束</title>
+      <description>所有API响应必须遵循统一格式：{ success: boolean, data?: any, code?: string, message?: string }。错误响应包含code (e.g., INVALID_DATE_RANGE, DATABASE_ERROR)</description>
+      <implication>API一致性和客户端开发效率</implication>
+    </constraint>
+    <constraint id="C7" priority="medium" category="caching">
+      <title>缓存策略</title>
+      <description>统计数据必须实现5分钟缓存机制。缓存key结构：statistics:{metric}:{organizationId}:{category}:{dateRange}。缓存驱动可选内存缓存或Redis</description>
+      <implication>减少重复计算，提高系统吞吐量</implication>
+    </constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>GET /api/statistics/overview</name>
+      <kind>REST endpoint</kind>
+      <signature>GET /api/statistics/overview?startDate=YYYY-MM-DD&amp;endDate=YYYY-MM-DD&amp;organizationId?=uuid&amp;category?=ComplaintCategory</signature>
+      <path>apps/api/src/modules/statistics/statistics.controller.ts</path>
+      <details>返回StatisticsOverviewDto，包含13项核心指标。权限：已认证用户。数据隔离：自动应用TenantInterceptor</details>
+    </interface>
+    <interface>
+      <name>StatisticsOverviewDto</name>
+      <kind>Response DTO</kind>
+      <signature>export class StatisticsOverviewDto { totalComplaints, overdueCount, overdueRate, returnCount, returnRate, satisfiedCount, unsatisfiedCount, satisfactionRate, repeatComplaintCount, momChange, yoyChange, proportion, complaintsPerHundredOfficers: number }</signature>
+      <path>packages/shared/src/types/statistics.ts (to be created)</path>
+      <details>所有数值字段类型为number，支持百分比小数。由StatisticsService.calculateOverview()方法生成</details>
+    </interface>
+    <interface>
+      <name>StatisticsQueryDto</name>
+      <kind>Query/Request DTO</kind>
+      <signature>export class StatisticsQueryDto { startDate: string (ISO 8601), endDate: string, organizationId?: string, category?: ComplaintCategory }</signature>
+      <path>apps/api/src/modules/statistics/dto/statistics-query.dto.ts</path>
+      <details>用于验证API查询参数，使用class-validator装饰器（@IsISOString, @IsOptional等）</details>
+    </interface>
+    <interface>
+      <name>PrismaService.complaint.groupBy()</name>
+      <kind>ORM Method</kind>
+      <signature>prisma.complaint.groupBy({ by: ['status'], _count: { id: true }, where: { ... } })</signature>
+      <path>@prisma/client (Prisma ORM)</path>
+      <details>用于多维度聚合查询，计算各状态的投诉数量。支持where子句进行时间、单位、类别筛选</details>
+    </interface>
+    <interface>
+      <name>PrismaService.workflowLog.groupBy()</name>
+      <kind>ORM Method</kind>
+      <signature>prisma.workflowLog.groupBy({ by: ['action'], _count: { id: true }, where: { action: 'RETURNED' } })</signature>
+      <path>@prisma/client (Prisma ORM)</path>
+      <details>用于统计workflow_log表的退回操作，计算退回件数</details>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>单元测试使用Jest框架，测试应覆盖服务层的核心计算逻辑。TestingModule用于创建测试应用上下文，Mock PrismaService进行隔离测试。Controller测试使用@nestjs/testing的Test装饰器。集成测试应验证API端点的权限、数据隔离、响应格式等。参考existing test patterns at apps/api/src/modules/complaint/complaint.service.spec.ts</standards>
+    <locations>
+      <location>apps/api/src/modules/statistics/statistics.service.spec.ts - 服务层单元测试（8+测试用例）</location>
+      <location>apps/api/src/modules/statistics/statistics.controller.spec.ts - 控制器单元测试（权限、入参、错误处理）</location>
+      <location>apps/api/src/modules/statistics/__tests__/ - 集成测试目录（可选）</location>
+    </locations>
+    <ideas>
+      <idea acId="AC1">测试calculateOverview方法的13项指标计算精度：验证投诉总量、超期件数/率、退回件数/率、满意件数/不满意件数/满意率、重复投诉次数的计算公式正确性</idea>
+      <idea acId="AC2">测试多维度筛选逻辑：使用不同的startDate/endDate/organizationId/category组合调用API，验证数据正确过滤和聚合</idea>
+      <idea acId="AC3">测试环比同比计算：验证mom和yoy变化百分比的计算逻辑，包括无历史数据时的处理（返回0或null）</idea>
+      <idea acId="AC4">测试缓存机制：验证缓存key生成正确，缓存命中后响应时间&lt;100ms，缓存有效期为5分钟后过期</idea>
+      <idea acId="AC6">测试错误处理：验证INVALID_DATE_RANGE、UNSUPPORTED_CATEGORY、DATABASE_ERROR等错误响应包含正确的code和message</idea>
+      <idea acId="AC7">性能测试：模拟5000条数据的查询，验证响应时间&lt;2秒（无缓存）、&lt;100ms（缓存命中）</idea>
+      <idea acId="AC8">数据库索引验证：执行迁移后验证三个索引已创建，使用EXPLAIN检查查询是否使用了索引</idea>
+      <idea acId="Data Isolation">多租户数据隔离验证：分县局用户调用API时自动限制为本单位数据，市局用户可查看全局数据</idea>
+    </ideas>
+  </tests>
+</story-context>

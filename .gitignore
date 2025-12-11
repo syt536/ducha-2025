@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnp.cjs
+.pnp.loader.mjs
+
+**/tsconfig.tsbuildinfo
+
+# Build output
+build/
+dist/
+.esbuild/
+.turbo/
+.next/
+**/coverage/
+
+# Environment files
+.env
+.env.local
+apps/api/.env
+apps/web/.env
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor
+.DS_Store
+.idea/
+.vscode/
+nul
+apps/api/nul
